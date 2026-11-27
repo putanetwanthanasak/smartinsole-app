@@ -456,7 +456,7 @@ List<DetailRow> tempDetailRows(
 
   final period = TempLayout.notifyPeriod.inSeconds;
   final latest = latestAt == null ? '' : ' · ล่าสุด ${hhmmss(latestAt)}';
-  // "ดีทั้ง 16 จุด" only when every site of both feet has a normal
+  // "ดีทั้ง 12 จุด" only when every site of both feet has a normal
   // reading; a foot with no reading yet, or a site the sensor could not
   // read, is named (rule 5: no data never reads as good).
   final bad = [

@@ -140,6 +140,22 @@ void main() {
           AppText.body,
         );
       }
+      // S11: an alert a v1.6 build stored at a retired site.
+      for (final r in footLayout.retired) {
+        final temp = alertCopyFor(
+          AlertCode.tempDelta,
+          side: side,
+          retired: r,
+          value: 2.6,
+        );
+        expectTogetherWhenFits(temp.detail, r.displayTh, AppText.body);
+        final peak = alertCopyFor(
+          AlertCode.pressurePeak,
+          side: side,
+          retired: r,
+        );
+        expectTogetherWhenFits(peak.detail, r.displayTh, AppText.body);
+      }
     }
   });
 
@@ -169,6 +185,32 @@ void main() {
       expectTogetherWhenFits(line, z.displayTh, AppText.secondary);
     }
     expect(line, isNot(contains(' ·')), reason: '"·" never starts a line');
+  });
+
+  // S11: a v1.6 TEMP_DELTA whose sites include the retired ones; their
+  // names are listed whole too (no map is drawn for the retired sites).
+  test('the sites line of a v1.6 alert keeps retired names whole', () {
+    final line = tempMapOf(
+      StoredAlert(
+        id: 1,
+        kind: AlertKind.tempDelta,
+        level: 4,
+        patientLevel: PatientLevel.rest,
+        atMs: 0,
+        localDate: '2026-10-21',
+        side: FootSide.right,
+        zone: 'heel',
+        details: {
+          TempSiteEntry.listKey: [
+            for (final z in ['heel', 'lateralHeel', 'medialArch'])
+              TempSiteEntry(zone: z, deltaC: 2.5, atMs: 0).toJson(),
+          ],
+        },
+      ),
+    )!.sitesLine!;
+    for (final r in footLayout.retired) {
+      expectTogetherWhenFits(line, r.displayTh, AppText.secondary);
+    }
   });
 
   test('short last words stay with the word before (BACKLOG 46)', () {

@@ -469,7 +469,7 @@ List<DetailRow> detailRowsOf(StoredAlert a, Thresholds t) {
 
   switch (code) {
     case AlertCode.tempDelta:
-      // The site the alert names: a zone since the 8 sites, forefoot /
+      // The site the alert names: a zone since S8D (contract v1.6), forefoot /
       // heel for an alert stored before (whose details also had the other
       // site's ΔT).
       final legacy = a.legacySite;

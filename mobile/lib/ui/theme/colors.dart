@@ -130,29 +130,29 @@ class FootDotStyle {
   int get hashCode => Object.hash(fill, radius, dashed);
 }
 
-/// Radii are view-box units (120-wide foot). At 8 zones (S8D-2, user
-/// decision 2026-10-31) they are 6 / 8 / 10, down from the boards'
-/// 8 / 11 / 14: MTH1 and MTH5 sit 25 and 24 units from MTH2–3, so two high
-/// neighbours keep a gap of about 2 units.
+/// Radii are view-box units (120-wide foot). At 6 zones (S11, user
+/// decision 2026-11-25) they are the boards' 8 / 11 / 14 again; S8D-2's
+/// 6 / 8 / 10 was for 8 zones. MTH1 and MTH5 sit 25 and 24 units from
+/// MTH2–3, so two high neighbours touch, as on the original boards.
 abstract final class FootDotColors {
   static const low = FootDotStyle(
     fill: Color(0xFFBFE2EB),
-    radius: 6,
+    radius: 8,
     legendRadius: 5,
   );
   static const medium = FootDotStyle(
     fill: Color(0xFFF0B340),
-    radius: 8,
+    radius: 11,
     legendRadius: 7,
   );
   static const high = FootDotStyle(
     fill: Color(0xFFC2410C),
-    radius: 10,
+    radius: 14,
     legendRadius: 9,
   );
   static const noData = FootDotStyle(
     fill: Color(0xFFFFFFFF),
-    radius: 7,
+    radius: 10,
     legendRadius: 7,
     dashed: true,
   );
@@ -170,21 +170,24 @@ abstract final class FootDotColors {
   /// dashes. Not the no-data style, which means "disconnected".
   static const notRecorded = FootDotStyle(
     fill: Color(0x00FFFFFF),
-    radius: 7,
+    radius: 10,
     legendRadius: 7,
   );
 
   /// Alert detail: the ring around the zone that triggered (DESIGN-SPEC
-  /// §7.3: 3 px at radius + 5, view-box units; + 7 at 6 zones).
+  /// §7.3: 3 px at radius + 7, view-box units; S8D-2's + 5 was for 8
+  /// zones).
   static const triggerRing = Color(0xFFC2410C);
   static const triggerRingWidth = 3.0;
-  static const triggerRingExtra = 5.0;
+  static const triggerRingExtra = 7.0;
 }
 
 /// Temperature sites (DESIGN-SPEC §7.3 alert detail, §8.2 Temperature
-/// map), view-box units. Warmer sites use the Rest-your-feet colours. At
-/// 8 sites (S8D-2) radius 8 and ring 12, so MTH1 and MTH2–3 (about 25
-/// units apart) keep a gap even when both are ringed.
+/// map), view-box units. Warmer sites use the Rest-your-feet colours.
+/// Radius 8 and ring 12 (S8D-2), kept at 6 sites (S11): MTH2–3 is 24.2
+/// units from MTH5 and 25.1 from MTH1, and a ring of 14 (outer edge 15.5)
+/// next to a dot of 10 (outer edge 11) would overlap; 12 + 1.5 + 8 + 1 =
+/// 22.5 keeps a gap.
 abstract final class TempSiteColors {
   static const radius = 8.0;
   static const strokeWidth = 2.0;
