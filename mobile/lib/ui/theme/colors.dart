@@ -132,8 +132,10 @@ class FootDotStyle {
 
 /// Radii are view-box units (120-wide foot). At 6 zones (S11, user
 /// decision 2026-11-25) they are the boards' 8 / 11 / 14 again; S8D-2's
-/// 6 / 8 / 10 was for 8 zones. MTH1 and MTH5 sit 25 and 24 units from
-/// MTH2–3, so two high neighbours touch, as on the original boards.
+/// 6 / 8 / 10 was for 8 zones. MTH1 and MTH5 sit 25.1 and 24.3 units
+/// from MTH2–3, so two high neighbours overlap by about 3–4 units and a
+/// medium next to a high touches (on the boards the pairs were 27–29
+/// apart). Kept by the user's decision; DESIGN-SPEC §1, report 045.
 abstract final class FootDotColors {
   static const low = FootDotStyle(
     fill: Color(0xFFBFE2EB),
