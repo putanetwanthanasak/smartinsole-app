@@ -1,10 +1,20 @@
 # DESIGN-SPEC — SmartInsole App (Flutter) — v2 (style D, all screens)
 
 > v2 · 2026-10-22 · Source: the style D boards on the "SmartInsole App Design" canvas (claude.ai); Appendix B maps every board to a section. v1 (2026-10-17) used a teal IBM Plex style; replaced.
-> Status: all screens are designed in style D and approved by the user (2026-10-22) ✅ · Home (S5) · Alerts and the Temperature tab of My feet (S6B) · Gait tab of My feet (S8A) · Connection and Settings (S8B) · Daily foot check (S8C) · 8 sites per foot (S8D-2).
+> Status: all screens are designed in style D and approved by the user (2026-10-22) ✅ · Home (S5) · Alerts and the Temperature tab of My feet (S6B) · Gait tab of My feet (S8A) · Connection and Settings (S8B) · Daily foot check (S8C) · 8 sites per foot (S8D-2) · 6 sites per foot (S11).
 > Primary user: people with diabetes, possibly poor eyesight, not tech-savvy → large, clear, simple, friendly.
 > Thai text in quotes is the exact UI copy to use. `{…}` inside quoted copy is filled in at run time; names, times and numbers taken from the boards are sample data. Everything else in this file is English.
 > ⚠️ Health advice and explanation copy is a draft until the medical expert reviews it (FLUTTER-PLAN §11: before 2026-11-05). Appendix A lists all of it for that review.
+
+### What changed in S11 (2026-11-27): 6 sites per foot
+
+DATA-CONTRACT v1.7 reads 6 sites per foot: v1.6's indexes 0–5 with their meaning, a Velostat pressure sensor and an NTC at each (user decision 2026-11-25). v1.6's medial arch (6) and lateral heel (7) are retired: their pads stay in the insole, unread. The S8D-2 layout stays, at 6 sites:
+
+- §5 geometry has 6 sites. The retired ids keep only their names, so that alerts a v1.6 build stored still read in Thai (no raw id, no dot on any map).
+- Pressure dots are back to the boards' 8 / 11 / 14, no data and not recorded 10, trigger ring + 7 (§1, §7.3; user decision 2026-11-25). Temperature sites stay at radius 8, ring 12 (§1): a ring of 14 next to a dot of 10 would overlap at MTH2–3.
+- The Temperature tab is layout A with 6 sites per foot and the 3 that differ most (§8.2); "คุณภาพสัญญาณ" reads "ดีทั้ง 12 จุด".
+- The `arch` region is gone; the heel region is heel centre only.
+- Examples name the second warm site "ขอบเท้าด้านนอก" (lateral midfoot) instead of "ส้นเท้าด้านนอก".
 
 ### What changed in S8D-2 (2026-10-31): 8 sites per foot
 
@@ -65,24 +75,24 @@ The status colours also drive summary banners, alert tags, message and warning b
 
 | Level | Fill | Radius (SVG units, 120-wide foot) | Word |
 |---|---|---|---|
-| Low | `#BFE2EB` | 6 | "น้อย" |
-| Medium | `#F0B340` | 8 | "ปานกลาง" |
-| High | `#C2410C` | 10 | "มาก" |
-| No data | `#FFFFFF` | 7 | — |
+| Low | `#BFE2EB` | 8 | "น้อย" |
+| Medium | `#F0B340` | 11 | "ปานกลาง" |
+| High | `#C2410C` | 14 | "มาก" |
+| No data | `#FFFFFF` | 10 | — |
 
-The boards drew 6 zones at 8 / 11 / 14 (no data 10). At 8 zones MTH1 and MTH5 sit 25 and 24 units from MTH2–3, so the radii are 6 / 8 / 10 and two high neighbours keep a gap of about 2 units (S8D-2, user decision 2026-10-31). Every dot has a 2 px `inkMuted` outline; a no-data dot has a 2 px dashed (4 3) `inkSubtle` outline instead. A zone not recorded in an old alert (§7.3) is a plain outline circle at radius 7. Legend dots: radius 5 / 7 / 9 with a 1.5 px `inkMuted` outline. Level boundaries come from `thresholds.json` (on the boards: low below `watchKpa`, medium from `watchKpa`, high from `alertKpa`); never hardcode them.
+The boards' 6 zones at 8 / 11 / 14 (no data 10), again since S11 (user decision 2026-11-25). MTH1 and MTH5 sit 25 and 24 units from MTH2–3, so two high neighbours touch, as on the boards. (S8D-2 used 6 / 8 / 10, no data 7, for 8 zones.) Every dot has a 2 px `inkMuted` outline; a no-data dot has a 2 px dashed (4 3) `inkSubtle` outline instead. A zone not recorded in an old alert (§7.3) is a plain outline circle at radius 10. Legend dots: radius 5 / 7 / 9 with a 1.5 px `inkMuted` outline. Level boundaries come from `thresholds.json` (on the boards: low below `watchKpa`, medium from `watchKpa`, high from `alertKpa`); never hardcode them.
 
 ### Temperature chart
 
 - Alert band from the ΔT threshold upwards: `#FBE3DF` with the label "ระดับที่ควรระวัง" (16/600, `#7F1D12`)
 - Threshold line `#B42318`, 1.5 px, dashed 5 4 · grid lines `track` · baseline `divider` · axis labels 16 `inkMuted`
-- One line, `primary` 3.5 px solid: the largest |ΔT| of the 8 sites at each reading (S8D-2, layout A; the boards' heel and forefoot lines are gone)
+- One line, `primary` 3.5 px solid: the largest |ΔT| of the 6 sites at each reading (S8D-2 layout A, 6 sites since S11; the boards' heel and forefoot lines are gone)
 - Last-reading dot radius 5.5 with a 2 px white ring: `primary`, or `#B42318` while its ΔT is above the threshold
 - End label: the last point's site name (16 `inkMuted`) on the gap label's 85 % white backdrop (§8.2)
 
-### Temperature sites (S8D-2)
+### Temperature sites (S8D-2; S11 kept the sizes)
 
-Radius 8, stroke 2, view-box units (the alert detail at 84×188 and the Temperature tab at 108×241 use the same values). Four looks:
+Radius 8, stroke 2, view-box units. Kept at 6 sites: MTH2–3 is 24.2 units from MTH5 and 25.1 from MTH1, and a ring of 14 (outer edge 15.5) next to a dot of 10 (outer edge 11) would overlap; at 12 / 8 they keep a gap of about 1.7 (the alert detail at 84×188 and the Temperature tab at 108×241 use the same values). Four looks:
 
 | Look | Fill | Stroke | Meaning |
 |---|---|---|---|
@@ -219,7 +229,7 @@ Left:  M60 8C32 8 14 32 14 66C12 98 26 120 24 150C22 176 30 200 30 226C30 246 40
 Right: M60 8C88 8 106 32 106 66C108 98 94 120 96 150C98 176 90 200 90 226C90 246 80 258 64 260C48 262 34 252 30 238C22 214 30 182 34 150C38 120 16 98 18 66C20 30 34 8 60 8Z
 ```
 
-8 sites per foot (DATA-CONTRACT v1.6 §3.1, user decision 2026-10-29). Index = FSR channel = temperature site: NTC i sits next to FSR i, so one list serves both. `sensor_layout.json` holds each site's id, names, region and position in mm on the left insole (x from the lateral edge, y from the back of the heel); the app mirrors it in `lib/config/foot_layout.dart` (a test keeps them identical). View position: `x = 15.3 + 0.891 · x_mm`, `y = 264.7 − 0.891 · y_mm` (the file's `display` block); the right foot uses `120 − x`. Ids 0–5 are the ids stored alerts and capture files already use, kept even where the name changed.
+6 sites per foot (DATA-CONTRACT v1.7 §3.1, user decision 2026-11-25; v1.6 had 8). Index = FSR channel = temperature site: NTC i sits next to FSR i, so one list serves both. `sensor_layout.json` holds each site's id, names, region and position in mm on the left insole (x from the lateral edge, y from the back of the heel); the app mirrors it in `lib/config/foot_layout.dart` (a test keeps them identical). View position: `x = 15.3 + 0.891 · x_mm`, `y = 264.7 − 0.891 · y_mm` (the file's `display` block); the right foot uses `120 − x`. Ids 0–5 are the ids stored alerts and capture files already use, kept even where the name changed.
 
 | Index | Id | Name in the UI | Region ("ส่วนเท้า") | mm (x, y) | Left (x, y) | Right (x, y) |
 |---|---|---|---|---|---|---|
@@ -229,8 +239,13 @@ Right: M60 8C88 8 106 32 106 66C108 98 94 120 96 150C98 176 90 200 90 226C90 246
 | 3 | `meta5` | "โคนนิ้วก้อย" | forefoot | 22, 197 | 34.9, 89.2 | 85.1, 89.2 |
 | 4 | `midfoot` | "ขอบเท้าด้านนอก" | lateral "ขอบเท้าด้านนอก" | 18, 140 | 31.3, 140.0 | 88.7, 140.0 |
 | 5 | `heel` | "กลางส้นเท้า" | heel "ส้นเท้า" | 43, 38 | 53.6, 230.8 | 66.4, 230.8 |
-| 6 | `medialArch` | "อุ้งเท้า" | arch "อุ้งเท้า" | 59, 126 | 67.9, 152.4 | 52.1, 152.4 |
-| 7 | `lateralHeel` | "ส้นเท้าด้านนอก" | heel | 22, 82 | 34.9, 191.6 | 85.1, 191.6 |
+
+**Retired (v1.6 only, S11).** `sensor_layout.json` `retired` keeps these two names so that alerts, days and capture files from a v1.6 build still read; no new data uses them, and no map draws them. An old alert at one of them has no map; its title and sentences use the retired region name.
+
+| v1.6 index | Id | Name in the UI | Region in old alerts |
+|---|---|---|---|
+| 6 | `medialArch` | "อุ้งเท้า" | "อุ้งเท้า" |
+| 7 | `lateralHeel` | "ส้นเท้าด้านนอก" | "ส้นเท้า" |
 
 A site name ("จุด") names one sensor; a region name ("ส่วนเท้า") is the coarse part used in plain-Thai sentences ("ปลายเท้าซ้ายรับน้ำหนักมาก"). The names are draft (Appendix A). Rendered sizes: Home and alert detail 84×188 (feet 48 apart); My feet 108×241 (40 apart); CoP 60×134.
 
@@ -309,8 +324,8 @@ Top to bottom (gap 24):
    - Level words: "ควรพักเท้า" (Rest your feet), "ควรระวัง" (Be careful), "เรื่องอุปกรณ์" (device). Time: "วันนี้ {HH:mm}" or "เมื่อวาน {HH:mm}".
 3. **"สิ่งที่ควรทำ"** (emphasised card): numbered steps.
 4. **"ตำแหน่งที่พบ"** (temperature and pressure codes only): both feet (84×188, gap 48, labels "ซ้าย"/"ขวา"), caption (16/600, status text colour), legend.
-   - Temperature (S8D-2): 8 sites per foot (§1 temperature sites; the boards drew 2 at radius 15, ring 23). On the warmer foot every site the alert lists (`details.tempSites`) is "Warmer", and the site the alert names is "Warmer, ringed"; every other site, and every site of the other foot, is "Plain". Under the caption, when 2 or more sites qualified, a line in 16 `inkMuted` lists them, the named one first: "จุดที่อุ่นกว่าบนเท้า{ข้าง}: {จุด} · {จุด}" (draft). Legend "จุดที่อุ่นกว่า" / "จุดวัดอื่น". A `TEMP_DELTA` stored before the 8 sites (schema v1) has no map.
-   - Pressure: level dots; the zone that triggered gets a 3 px `#C2410C` ring at radius + 5 (+ 7 on the 6-zone boards). Legend "น้อย" / "ปานกลาง" / "มาก".
+   - Temperature (S8D-2; 6 sites per foot since S11): every site of both feet (§1 temperature sites; the boards drew 2 at radius 15, ring 23). On the warmer foot every site the alert lists (`details.tempSites`) is "Warmer", and the site the alert names is "Warmer, ringed"; every other site, and every site of the other foot, is "Plain". Under the caption, when 2 or more sites qualified, a line in 16 `inkMuted` lists them, the named one first: "จุดที่อุ่นกว่าบนเท้า{ข้าง}: {จุด} · {จุด}" (draft). Legend "จุดที่อุ่นกว่า" / "จุดวัดอื่น". A `TEMP_DELTA` stored before S8D (schema v1), or one a v1.6 build stored at a retired site (§5), has no map; a retired site in its list is named in the sites line but not marked.
+   - Pressure: level dots; the zone that triggered gets a 3 px `#C2410C` ring at radius + 7 (as on the boards; + 5 in S8D-2 at 8 zones). A pressure map a v1.6 build stored has 8 entries; the first 6 are drawn. Legend "น้อย" / "ปานกลาง" / "มาก".
 5. **"ทำไมแอปถึงเตือน"**: text 18. For `PRESSURE_PEAK`, `PRESSURE_PTI` and `LOAD_CONCENTRATION`, a gait note may follow (box `bg`, radius 12, padding 16, `footprints` 24 `primary`, text 16): the text from DATA-CONTRACT §8.3.1, only when Model A's class matches the zone with confidence ≥ `minConfidence`. It never changes the level.
 6. **Details expander** (§5) with the numbers.
 7. Disclaimer line.
@@ -326,8 +341,8 @@ Board copy (⚠️ draft, Appendix A):
 | Step 1 | "นั่งพักเท้า" | "ลองเดินช้าลง และก้าวให้สั้นลง" | "ตรวจว่าสวิตช์ที่กล่องอุปกรณ์เปิดอยู่" |
 | Step 2 | "ตรวจดูว่ามีรอยแดงหรือแผลไหม" | "นั่งพักสักครู่ แล้วขยับเท้าเปลี่ยนท่า" | "วางโทรศัพท์ไว้ใกล้ ๆ" |
 | Step 3 | "ถ้าพรุ่งนี้ยังเป็นอยู่ ควรไปพบแพทย์" | "ตรวจว่ารองเท้าไม่คับ และไม่มีอะไรอยู่ในรองเท้า" | "กด \"เชื่อมต่ออีกครั้ง\" ด้านล่าง" |
-| Map caption | "กลางส้นเท้าขวาอุ่นกว่ากลางส้นเท้าซ้าย" (+ "จุดที่อุ่นกว่าบนเท้าขวา: กลางส้นเท้า · ส้นเท้าด้านนอก" with 2 sites) | "จุดที่มีวงล้อม: โคนนิ้วหัวแม่เท้าซ้าย" | (no map) |
-| Map labels | "เท้าซ้าย จุดวัดความอุ่นทั้ง 8 จุด" / "เท้าขวา กลางส้นเท้า และส้นเท้าด้านนอกอุ่นกว่าเท้าซ้าย" | "เท้าซ้าย โคนนิ้วหัวแม่เท้ารับน้ำหนักมาก" / "เท้าขวา แรงกดกระจายดี" | — |
+| Map caption | "กลางส้นเท้าขวาอุ่นกว่ากลางส้นเท้าซ้าย" (+ "จุดที่อุ่นกว่าบนเท้าขวา: กลางส้นเท้า · ขอบเท้าด้านนอก" with 2 sites) | "จุดที่มีวงล้อม: โคนนิ้วหัวแม่เท้าซ้าย" | (no map) |
+| Map labels | "เท้าซ้าย จุดวัดความอุ่นทั้ง 6 จุด" / "เท้าขวา กลางส้นเท้า และขอบเท้าด้านนอกอุ่นกว่าเท้าซ้าย" | "เท้าซ้าย โคนนิ้วหัวแม่เท้ารับน้ำหนักมาก" / "เท้าขวา แรงกดกระจายดี" | — |
 | Why | "เมื่อเท้าข้างหนึ่งอุ่นกว่าอีกข้างที่ตำแหน่งเดียวกันต่อเนื่อง อาจเป็นสัญญาณเริ่มต้นของการอักเสบใต้ผิวหนัง ซึ่งมักเกิดก่อนจะเห็นแผล" | "แรงกดที่สูงมากซ้ำ ๆ ที่จุดเดิมขณะเดิน อาจทำให้ผิวบริเวณนั้นช้ำและเกิดแผลได้ โดยเฉพาะเมื่อเท้ารู้สึกได้น้อยลง" | "แอปต้องได้รับข้อมูลจากแผ่นรองเท้าทั้งสองข้าง จึงจะเทียบน้ำหนักและความอุ่นของเท้าได้" |
 | Gait note | — | "ตรวจพบรูปแบบเดินเขย่งปลายเท้า ซึ่งอาจเพิ่มแรงกดบริเวณปลายเท้า" (§8.3.1, toe walking) | — |
 | Action | "ดูความอุ่นของเท้า" | "ดูแรงกดที่เท้า" | "เชื่อมต่ออีกครั้ง" |
@@ -336,7 +351,7 @@ Details rows (label / board value). Thresholds come from `thresholds.json`; the 
 
 | Code | Rows |
 |---|---|
-| `TEMP_DELTA` | "รหัส" `TEMP_DELTA` · "กลางส้นเท้า" "ซ้าย 31.4 °C · ขวา 34.0 °C" · "ผลต่างที่กลางส้นเท้า" "2.6 °C (เกณฑ์ 2.2 °C)" · "วัดเกินเกณฑ์ติดกัน" "3 ครั้ง (เกณฑ์ 2 ครั้ง วัดทุก 30 วินาที)" · "จุดที่เกินเกณฑ์" "กลางส้นเท้า 2.6 · ส้นเท้าด้านนอก 2.3 °C" (S8D-1, draft; only with 2 or more sites; the boards' "ผลต่างที่หน้าเท้า" row is kept only for alerts stored before the 8 sites) · "ระดับภายในระบบ" "4 จาก 5" · "เวลาที่พบ" "21 ต.ค. 2569 14:32:10" · "ที่มาของเกณฑ์" "Lavery et al. (2004)" |
+| `TEMP_DELTA` | "รหัส" `TEMP_DELTA` · "กลางส้นเท้า" "ซ้าย 31.4 °C · ขวา 34.0 °C" · "ผลต่างที่กลางส้นเท้า" "2.6 °C (เกณฑ์ 2.2 °C)" · "วัดเกินเกณฑ์ติดกัน" "3 ครั้ง (เกณฑ์ 2 ครั้ง วัดทุก 30 วินาที)" · "จุดที่เกินเกณฑ์" "กลางส้นเท้า 2.6 · ส้นเท้าด้านนอก 2.3 °C" (S8D-1, draft; only with 2 or more sites; the boards' "ผลต่างที่หน้าเท้า" row is kept only for alerts stored before S8D) · "ระดับภายในระบบ" "4 จาก 5" · "เวลาที่พบ" "21 ต.ค. 2569 14:32:10" · "ที่มาของเกณฑ์" "Lavery et al. (2004)" |
 | `PRESSURE_PEAK` | "รหัส" `PRESSURE_PEAK` · "ค่าที่วัดได้" "236 kPa ที่โคนนิ้วหัวแม่เท้าซ้าย" · "เกณฑ์" "200 kPa ขณะเดิน" · "ขณะนั้น" "กำลังเดิน (ตรวจจากความเร่ง)" · "รูปแบบการเดิน" "เดินเขย่งปลายเท้า · ความมั่นใจ 78%" · "ระดับภายในระบบ" "3 จาก 5" · "เวลาที่พบ" "21 ต.ค. 2569 11:05:42" · "ที่มาของเกณฑ์" "Owings et al. (2009)" |
 | `DEVICE_LOST` | "รหัส" `DEVICE_LOST` · "เชื่อมต่อได้ครั้งล่าสุด" "20 ต.ค. 2569 16:14:05" · "หลุดการเชื่อมต่อนาน" "6 นาที (เกณฑ์ 5 นาที)" · "แบตเตอรี่ครั้งล่าสุด" "43%" · "ระดับภายในระบบ" "1 จาก 5" |
 | `PRESSURE_PTI` (S6B, draft) | "รหัส" `PRESSURE_PTI` · "ค่าที่วัดได้" "92 kPa·s เฉลี่ยต่อก้าว ที่โคนนิ้วหัวแม่เท้าซ้าย" · "เกณฑ์" "80 kPa·s เฉลี่ยต่อก้าว ขณะเดิน" · "จำนวนก้าวที่ใช้" "24 ก้าว ใน 60 นาทีล่าสุด" · "ขณะนั้น" "กำลังเดิน (ตรวจจากความเร่ง)" · "รูปแบบการเดิน" (only with a stored class) · "ระดับภายในระบบ" "3 จาก 5" · "เวลาที่พบ" · "ที่มาของเกณฑ์" "Waaijman et al. (2014)" (BACKLOG 43) |
@@ -367,9 +382,9 @@ Banner by state:
 | Be careful | "ปลายเท้าซ้ายรับน้ำหนักมาก" / "โคนนิ้วหัวแม่เท้าซ้ายรับแรงกดสูงต่อเนื่อง" | Link "ดูสิ่งที่ควรทำ" → the alert detail |
 | No data | "ยังไม่ได้รับข้อมูล" / "ต้องเชื่อมต่อแผ่นรองเท้าก่อน" | Primary button "เชื่อมต่อแผ่นรองเท้า" |
 
-- **Card "น้ำหนักที่เท้ารับอยู่ตอนนี้"**: both feet at 108×241 (gap 40, labels "ซ้าย"/"ขวา"), legend, then "จุดที่รับน้ำหนักมากที่สุดตอนนี้" (16/700 `inkMuted`) with the top 3 of the 8 zones. Each row (padding 12 0, `divider` top border): dot (level radius × 1.12, the boards' dot size at the 8-zone radii) + zone name (18/600) over side (16 `inkMuted`: "เท้าซ้าย", "เท้าขวา" or "ทั้งสองข้าง") + level word on the right (16/700: "น้อย" / "ปานกลาง" / "มาก"; "มาก" in `#5E3E00` with `triangle-alert` 18).
+- **Card "น้ำหนักที่เท้ารับอยู่ตอนนี้"**: both feet at 108×241 (gap 40, labels "ซ้าย"/"ขวา"), legend, then "จุดที่รับน้ำหนักมากที่สุดตอนนี้" (16/700 `inkMuted`) with the top 3 of the 6 zones. Each row (padding 12 0, `divider` top border): dot (level radius × 1.12, in a slot as wide as the high dot) + zone name (18/600) over side (16 `inkMuted`: "เท้าซ้าย", "เท้าขวา" or "ทั้งสองข้าง") + level word on the right (16/700: "น้อย" / "ปานกลาง" / "มาก"; "มาก" in `#5E3E00` with `triangle-alert` 18).
 - **No data:** dashed outlines and white dots, the text "ยังไม่มีข้อมูล ต้องเชื่อมต่อแผ่นรองเท้าก่อน" (16/600 `inkMuted`, centred), no zone list, no details expander.
-- **Details:** table "แรงกดตอนนี้ (kPa)" with columns "จุด" / "ซ้าย" / "ขวา" (8 zones, numbers right-aligned in 64 px columns, tabular figures), then rows:
+- **Details:** table "แรงกดตอนนี้ (kPa)" with columns "จุด" / "ซ้าย" / "ขวา" (6 zones, numbers right-aligned in 64 px columns, tabular figures), then rows:
   - "แรงกดสูงสุดขณะเดิน (5 นาทีล่าสุด)" — "ซ้าย 132 · ขวา 126 kPa"
   - "แรงกดสะสม (PTI)" — "ซ้าย 41 · ขวา 39 kPa·s"
   - "น้ำหนักลงจุดเดียวมากที่สุด" — "ซ้าย 31% · ขวา 30%"
@@ -377,7 +392,7 @@ Banner by state:
 
 ### 8.2 Temperature ("อุณหภูมิ")
 
-Layout A (S8D-2, user decision 2026-10-29): 8 sites per foot replace the boards' two site cards and two chart lines. Top to bottom: banner, map card, chart card, details expander.
+Layout A (S8D-2, user decision 2026-10-29; 6 sites per foot since S11): the sites replace the boards' two site cards and two chart lines. Top to bottom: banner, map card, chart card, details expander.
 
 Banner by state:
 
@@ -387,7 +402,7 @@ Banner by state:
 | Rest your feet | "กลางส้นเท้าขวาอุ่นกว่าซ้าย 2.6 องศา" / "ติดต่อกันมาสักพัก" | Link "ดูสิ่งที่ควรทำ" → `TEMP_DELTA` detail. Keep a non-breaking space before "องศา" |
 | One foot missing (No-data colours) | "เทียบความอุ่นไม่ได้" / "เท้าขวาหลุดการเชื่อมต่อตั้งแต่ 12:10" | Primary button "เชื่อมต่อแผ่นรองเท้า" |
 
-- **Card "ความอุ่นซ้าย–ขวา ตอนนี้"**: both feet at 108×241 (gap 40, labels "ซ้าย"/"ขวา" 16/600 `inkMuted`, as on Pressure), each with its 8 sites (§1 temperature sites, §5 positions):
+- **Card "ความอุ่นซ้าย–ขวา ตอนนี้"**: both feet at 108×241 (gap 40, labels "ซ้าย"/"ขวา" 16/600 `inkMuted`, as on Pressure), each with its 6 sites (§1 temperature sites, §5 positions):
   - "Warmer" on the warmer foot once one reading pair at that site is above `deltaC` (Home's note rule, user decision 2026-10-31; tested on the unrounded ΔT as Home and the engine do, so 2.21 °C is above 2.2 though it shows as "2.2°"); "Warmer, ringed" while `TEMP_DELTA` holds there (2 readings, rule 6), on the foot the alert names. The other foot's dot at that site is "Plain".
   - "Plain" on both feet when the two feet are close ("ใกล้เคียงกัน").
   - "Unreadable" on both feet when there is no two-foot `normal` pair at that site (rules 4 and 5).
@@ -395,9 +410,9 @@ Banner by state:
   - Legend "จุดที่อุ่นกว่า" / "ใกล้เคียงกัน" / "ยังวัดไม่ได้".
   - Then "จุดที่ต่างกันมากที่สุดตอนนี้" (16/700 `inkMuted`) with 3 rows: sites where `TEMP_DELTA` holds first, then the largest |ΔT|; equal ones in zone order; only sites with a two-foot reading. Each row (padding 12 0, `divider` top border, one screen-reader item): the site's dot as on the warmer foot (radius 8 × 1.12) + site name (18/600) over the note (16 `inkMuted`: "เท้าซ้ายอุ่นกว่า" / "เท้าขวาอุ่นกว่า" / "ใกล้เคียงกัน") + "{x.x}°" on the right (16/700 like Pressure's level word, tabular; Rest text colour with `octagon-alert` 18 while `TEMP_DELTA` holds there; read as "{x.x} องศา"; user decision 2026-10-31).
   - No rows: "ต้องเชื่อมต่อทั้งสองข้าง" with a foot missing, "ยังวัดไม่ได้" when no site compares (16/600 `inkMuted`, centred; draft).
-- **Card "ความต่างของความอุ่นวันนี้"**: chart 294×220 (colours in §1). Y axis 0–3.5 °C with labels "0°" "1°" "2°" "3°"; X axis = today from the first reading to now with three time labels (start, middle, end). Band and dashed line at the ΔT threshold (`deltaC`). **One line:** at each paired reading, the largest |ΔT| of the 8 sites; the point keeps its site, so two points in a row can come from different sites. The last point's dot is red while it is above `deltaC`, and its site's name is written next to it (the end label, §1): right-aligned to the dot and above it, else below it, moved left to stay inside the plot, and dropped when it cannot sit by the dot without overlapping "ระดับที่ควรระวัง" or the gap label or leaving the plot (user decision 2026-10-31: the banner and top-3 rows already name the site). A connection gap draws a dashed vertical line (`inkMuted` 1.5, dash 3 4) with "ขาดข้อมูล" / "ตั้งแต่ 12:10" (16, `#33444B`), and no line after it. No legend. Note under the chart: "เส้นนี้คือจุดที่ต่างกันมากที่สุดในแต่ละครั้ง แอปจะเตือนเมื่อจุดเดียวกันขึ้นถึงแถบสีแดงติดกัน 2 ครั้ง" (draft, user decision 2026-10-31; the count comes from `consecutiveReadings`; the first sentence and "จุดเดียวกัน" say the line can switch sites while the alert counts each site on its own, so two readings above the band from different sites raise no alert).
+- **Card "ความต่างของความอุ่นวันนี้"**: chart 294×220 (colours in §1). Y axis 0–3.5 °C with labels "0°" "1°" "2°" "3°"; X axis = today from the first reading to now with three time labels (start, middle, end). Band and dashed line at the ΔT threshold (`deltaC`). **One line:** at each paired reading, the largest |ΔT| of the 6 sites; the point keeps its site, so two points in a row can come from different sites. The last point's dot is red while it is above `deltaC`, and its site's name is written next to it (the end label, §1): right-aligned to the dot and above it, else below it, moved left to stay inside the plot, and dropped when it cannot sit by the dot without overlapping "ระดับที่ควรระวัง" or the gap label or leaving the plot (user decision 2026-10-31: the banner and top-3 rows already name the site). A connection gap draws a dashed vertical line (`inkMuted` 1.5, dash 3 4) with "ขาดข้อมูล" / "ตั้งแต่ 12:10" (16, `#33444B`), and no line after it. No legend. Note under the chart: "เส้นนี้คือจุดที่ต่างกันมากที่สุดในแต่ละครั้ง แอปจะเตือนเมื่อจุดเดียวกันขึ้นถึงแถบสีแดงติดกัน 2 ครั้ง" (draft, user decision 2026-10-31; the count comes from `consecutiveReadings`; the first sentence and "จุดเดียวกัน" say the line can switch sites while the alert counts each site on its own, so two readings above the band from different sites raise no alert).
   - Screen-reader summary of the chart (draft), e.g. "กราฟความต่างของความอุ่นวันนี้ จุดที่ต่างกันมากที่สุดขึ้นถึงระดับที่ควรระวังตั้งแต่ราว 13:45 ตอนนี้ 2.6 องศาที่กลางส้นเท้า" (forms in §8.4).
-- **Details** (Rest example): table "อุณหภูมิตอนนี้ (°C)" with columns "จุด" / "ซ้าย" / "ขวา" / "ต่าง" (8 sites, numbers right-aligned in columns at least 52 px wide that grow with the text so a number never breaks, tabular figures; the site column takes the rest and wraps; "—" where a value is missing, and "ต่าง" is "—" unless both feet stream), e.g. "กลางส้นเท้า" "30.8" "33.4" "2.6". Then rows "วัดเกินเกณฑ์ติดกัน" "กลางส้นเท้า 2 ครั้ง (เกณฑ์ 2 ครั้ง)" (only while `TEMP_DELTA` holds) · "วัดทุก" "30 วินาที · ล่าสุด 14:30:20" · "เกณฑ์" "ผลต่าง 2.2 °C ติดกัน 2 ครั้ง (Lavery et al., 2004)" · "คุณภาพสัญญาณ" "ดีทั้ง 16 จุด". One foot missing: the table keeps the streaming foot's values, then "เท้าขวา" "ไม่มีข้อมูลตั้งแต่ 12:10" · "เกณฑ์". Neither foot: no table.
+- **Details** (Rest example): table "อุณหภูมิตอนนี้ (°C)" with columns "จุด" / "ซ้าย" / "ขวา" / "ต่าง" (6 sites, numbers right-aligned in columns at least 52 px wide that grow with the text so a number never breaks, tabular figures; the site column takes the rest and wraps; "—" where a value is missing, and "ต่าง" is "—" unless both feet stream), e.g. "กลางส้นเท้า" "30.8" "33.4" "2.6". Then rows "วัดเกินเกณฑ์ติดกัน" "กลางส้นเท้า 2 ครั้ง (เกณฑ์ 2 ครั้ง)" (only while `TEMP_DELTA` holds) · "วัดทุก" "30 วินาที · ล่าสุด 14:30:20" · "เกณฑ์" "ผลต่าง 2.2 °C ติดกัน 2 ครั้ง (Lavery et al., 2004)" · "คุณภาพสัญญาณ" "ดีทั้ง 12 จุด". One foot missing: the table keeps the streaming foot's values, then "เท้าขวา" "ไม่มีข้อมูลตั้งแต่ 12:10" · "เกณฑ์". Neither foot: no table.
 
 ### 8.3 Gait ("การเดิน")
 
@@ -446,9 +461,9 @@ User decisions 2026-10-25 and the defaults applied with them; report 033.
 - **Top 3:** zones ranked by the higher kPa of the two feet; "ทั้งสองข้าง" when both feet's zone is at the same level, "น้อย" included. The kPa table uses the same 2 s peaks as the dots.
 - **Detail figures** come from the alert engine's walking gate and step detector: peak = the highest zone kPa while walking in the last 5 min; PTI = the highest zone's mean per-step PTI over `ptiWindowMin` (the number the rule compares; display only, decision 4); single point = the highest per-step top-zone share among walking steps in the last 5 min. "—" for a foot that is not usable or has no step yet.
 - **Sites (S8D-2, layout A; replaces the site cards):** a site is "warmer" by Home's rule (once one reading is above `deltaC`); the ring on the map and the Rest colour and icon in its row only while `TEMP_DELTA` holds there. So for one reading the Close banner can sit above a map and row saying "เท้า{ข้าง}อุ่นกว่า"; the banner turns to Rest with the second reading (rule 6). Both feet stream but the site has no value: "ยังวัดไม่ได้" (§8.2).
-- **Chart:** a point is |ΔT| whenever one foot's `normal` reading meets the other foot's newest `normal` reading no more than `notifyPeriod` older (the engine's pairing). The line breaks where points are more than 3 × `notifyPeriod` apart. A foot silent that long is a gap (dashed line); it is open, with no line after it, while that foot is not usable or has stored nothing for that long. Gaps of both feet starting together are one gap. Only the newest gap is labelled (294 px is too narrow for more): "ขาดข้อมูล / ตั้งแต่ HH:mm" only while the gap is open; once the foot's data came back, "ขาดข้อมูล / HH:mm–HH:mm" (start–end), so an ended gap never reads as still disconnected (user decision 2026-10-25). The label sits right of its line, or left when there is no room; when neither side fits (large text), the range breaks after the dash and the label stays left of the line, clamped to the plot's left edge. It is on an 85 % white backdrop over any line it crosses. "ระดับที่ควรระวัง" moves to the band's right end when a gap line would cross it. One line, the largest |ΔT| of the 8 sites (S8D-2); its end dot is red while the last point is above `deltaC`, with the end label (§8.2). With large text the middle time label is dropped, then the start one, rather than overlap. Empty day: "ยังไม่มีข้อมูลวันนี้" over the empty chart.
+- **Chart:** a point is |ΔT| whenever one foot's `normal` reading meets the other foot's newest `normal` reading no more than `notifyPeriod` older (the engine's pairing). The line breaks where points are more than 3 × `notifyPeriod` apart. A foot silent that long is a gap (dashed line); it is open, with no line after it, while that foot is not usable or has stored nothing for that long. Gaps of both feet starting together are one gap. Only the newest gap is labelled (294 px is too narrow for more): "ขาดข้อมูล / ตั้งแต่ HH:mm" only while the gap is open; once the foot's data came back, "ขาดข้อมูล / HH:mm–HH:mm" (start–end), so an ended gap never reads as still disconnected (user decision 2026-10-25). The label sits right of its line, or left when there is no room; when neither side fits (large text), the range breaks after the dash and the label stays left of the line, clamped to the plot's left edge. It is on an 85 % white backdrop over any line it crosses. "ระดับที่ควรระวัง" moves to the band's right end when a gap line would cross it. One line, the largest |ΔT| of the 6 sites (S8D-2, 6 since S11); its end dot is red while the last point is above `deltaC`, with the end label (§8.2). With large text the middle time label is dropped, then the start one, rather than overlap. Empty day: "ยังไม่มีข้อมูลวันนี้" over the empty chart.
 - **Chart summary (screen reader)** for the one line (S8D-2): "จุดที่ต่างกันมากที่สุดขึ้นถึงระดับที่ควรระวังตั้งแต่ราว HH:mm ตอนนี้ x.x องศาที่{จุด}", "จุดที่ต่างกันมากที่สุดเคยขึ้นถึงระดับที่ควรระวังช่วง HH:mm–HH:mm ตอนนี้ x.x องศาที่{จุด}" ("ราว HH:mm" for a single point), or "จุดที่ต่างกันมากที่สุดต่ำกว่า x.x องศาตลอด"; {จุด} is the last point's site; "ล่าสุด" instead of "ตอนนี้" during an open gap; then "ขาดข้อมูลเท้า{ข้าง}ตั้งแต่ HH:mm" for an open gap or "ขาดข้อมูลเท้า{ข้าง}ช่วง HH:mm–HH:mm" for an ended one, the same times as the drawn label. No point at all today: "กราฟความต่างของความอุ่นวันนี้ ยังไม่มีข้อมูล".
-- **"คุณภาพสัญญาณ":** "ดีทั้ง 16 จุด" only when all 16 sites have a `normal` reading; otherwise each site that does not ("เท้าซ้าย โคนนิ้วหัวแม่เท้า สัมผัสไม่ดี" / "… เซนเซอร์ผิดปกติ" / "… ยังวัดไม่ได้" for a site the sensor could not read), or "เท้าซ้าย ยังวัดไม่ได้" for a foot with no reading yet (rule 5).
+- **"คุณภาพสัญญาณ":** "ดีทั้ง {n} จุด" (12 at 6 sites per foot) only when every site of both feet has a `normal` reading; otherwise each site that does not ("เท้าซ้าย โคนนิ้วหัวแม่เท้า สัมผัสไม่ดี" / "… เซนเซอร์ผิดปกติ" / "… ยังวัดไม่ได้" for a site the sensor could not read), or "เท้าซ้าย ยังวัดไม่ได้" for a foot with no reading yet (rule 5).
 - **Motion:** the indicator slides (`enter`), labels change colour in 200 ms, the old panel fades out (`exit`) and the new one fades in 80 ms later (`enter`). The chart draws in from the left (`value`) each time the bottom-bar tab or the sub-tab opens, never on a new reading. Reduce motion: all instant.
 
 ---
@@ -636,7 +651,7 @@ Everything jumps to its end state. "High" dots show a still ring (radius + 5, op
 - Touch targets ≥ 48 × 48 (rows 72, buttons 56, capture controls 64 and 80).
 - Every icon-only control has a TalkBack label (e.g. "ตั้งค่า", "กลับ", "ถ่ายรูป"); the Alerts tab label carries the unread count (§4).
 - Foot maps, charts, capture slots and history days have TalkBack descriptions, e.g. "เท้าซ้าย ปลายเท้ารับน้ำหนักมาก".
-- Temperature maps (S8D-2, draft) name the warmer sites: "เท้าขวา กลางส้นเท้า และส้นเท้าด้านนอกอุ่นกว่าเท้าซ้าย" (names joined as "A", "A และB", "A B และC"); "เท้าซ้าย ไม่มีจุดที่อุ่นกว่าเท้าขวา" when only the other foot has warmer sites; "เท้าซ้าย ใกล้เคียงกับเท้าขวาทุกจุดที่วัดได้" when no site has a warmer foot; each with " ยังวัดไม่ได้ {n} จุด" added when some sites cannot be compared; "เท้าซ้าย ยังวัดความอุ่นไม่ได้" when none can. On the alert detail the other foot reads "เท้าซ้าย จุดวัดความอุ่นทั้ง 8 จุด". Each Temperature top-3 row is one item, its number read as "{x.x} องศา". The chart's end label is part of the chart's one summary (§8.4), not a separate item.
+- Temperature maps (S8D-2, draft) name the warmer sites: "เท้าขวา กลางส้นเท้า และขอบเท้าด้านนอกอุ่นกว่าเท้าซ้าย" (names joined as "A", "A และB", "A B และC"); "เท้าซ้าย ไม่มีจุดที่อุ่นกว่าเท้าขวา" when only the other foot has warmer sites; "เท้าซ้าย ใกล้เคียงกับเท้าขวาทุกจุดที่วัดได้" when no site has a warmer foot; each with " ยังวัดไม่ได้ {n} จุด" added when some sites cannot be compared; "เท้าซ้าย ยังวัดความอุ่นไม่ได้" when none can. On the alert detail the other foot reads "เท้าซ้าย จุดวัดความอุ่นทั้ง {n} จุด" (6). Each Temperature top-3 row is one item, its number read as "{x.x} องศา". The chart's end label is part of the chart's one summary (§8.4), not a separate item.
 - Roles: sub-tabs are tabs; the view picker, answers and text-size options are radio groups; switches expose on/off; the details expander exposes expanded/collapsed; the connecting bar is a progress bar.
 - Live regions: Home status card, Alerts unread line, My feet banner and connection foot cards (polite); capture counter (polite) and countdown (assertive).
 - Status is never shown by colour alone (icon + text + colour); colours that must be told apart differ in both hue and lightness.
@@ -684,10 +699,16 @@ Also: a real system notification, compare with the newest earlier photo, several
 
 ### Decisions (user, 2026-10-31, S8D-2)
 
-26. Pressure dot radius 6 / 8 / 10, no data and not recorded 7, trigger ring + 5 (§1, §7.3).
+26. Pressure dot radius 6 / 8 / 10, no data and not recorded 7, trigger ring + 5 (§1, §7.3). Replaced by decision 34 at 6 sites (S11).
 27. A Temperature-map site is "warmer" once one reading pair is above `deltaC` (Home's note rule); the ring only while `TEMP_DELTA` holds there (§8.2).
 28. Temperature top-3 rows show "{x.x}°" on the right (§8.2).
 29. Home's date line and the Alerts day titles follow today's date and roll over at midnight and on resume (BACKLOG 68; §6, §7.2).
+
+### Decisions (user, 2026-11-25, S11)
+
+33. DATA-CONTRACT v1.7: 6 sites per foot, v1.6's indexes 0–5 with their names (§5), a Velostat pressure sensor and an NTC at each. Medial arch and lateral heel are retired: names only, for v1.6 data (§5).
+34. Pressure dots back to 8 / 11 / 14, no data and not recorded 10, trigger ring + 7 (§1, §7.3), replacing decision 26. Temperature sites 10 / ring 14 only if they don't overlap; they would, so they stay 8 / 12 (§1).
+35. A stored v1.6 alert at the retired lateral heel loses the heel-walking gait note (2026-11-27: stored alerts are test data, cleared before the study).
 
 ### Decisions (user, 2026-11-01, S9)
 
@@ -756,8 +777,8 @@ Every string below is a draft (decision 5). Changes from the expert go into the 
 | Home, No data with one foot connected (S7, draft) | "ยังไม่ได้เชื่อมต่อแผ่นรองเท้า{ขวา} จึงยังบอกไม่ได้ว่าเท้า{ขวา}ปลอดภัยหรือไม่" |
 | Alert detail rows (S6B, draft; not health advice but shown to patients) | PTI: "{v} kPa·s เฉลี่ยต่อก้าว ที่{จุด}{ข้าง}" · "{t} kPa·s เฉลี่ยต่อก้าว ขณะเดิน" · "จำนวนก้าวที่ใช้" "{n} ก้าว ใน {m} นาทีล่าสุด". LOAD_CONCENTRATION: "{v}% ของแรงกดทั้งฝ่าเท้า ที่{จุด}{ข้าง}" · "{t}% ติดกัน {n} ก้าว" · "{n} ก้าวติดกัน". Foot-map label of a pressure alert's foot: "เท้า{ข้าง} {จุด}รับน้ำหนักมาก" |
 | My feet (S6B part 2, draft; §8.4) | Pressure, one foot missing: "ยังไม่ได้รับข้อมูลเท้า{ข้าง}" · "ต้องเชื่อมต่อแผ่นรองเท้า{ข้าง}ก่อน". Temperature: "เทียบความอุ่นไม่ได้" · "ตอนนี้แผ่นรองเท้ายังวัดความอุ่นไม่ได้" · "เท้า{ข้าง}ยังไม่ได้เชื่อมต่อ" · "รอผลการวัด" · site note "ยังวัดไม่ได้" (now the S8D-2 row note) · chart "ยังไม่มีข้อมูลวันนี้" · gap label "ขาดข้อมูล / ตั้งแต่ HH:mm" (open) and "ขาดข้อมูล / HH:mm–HH:mm" (ended) · chart summary (§8.4) · quality "สัมผัสไม่ดี" / "เซนเซอร์ผิดปกติ" / "เท้า{ข้าง} ยังวัดไม่ได้" · details "ยังไม่ได้เชื่อมต่อ" |
-| Zone and site names (S8D, draft; §5) | "นิ้วหัวแม่เท้า" · "โคนนิ้วหัวแม่เท้า" · "กลางหน้าเท้า" · "โคนนิ้วก้อย" · "ขอบเท้าด้านนอก" · "กลางส้นเท้า" · "อุ้งเท้า" · "ส้นเท้าด้านนอก"; regions "ปลายเท้า" · "ขอบเท้าด้านนอก" · "อุ้งเท้า" · "ส้นเท้า" |
-| `TEMP_DELTA` detail map (S8D-1 / S8D-2, draft; §7.3) | Detail row "จุดที่เกินเกณฑ์" "{จุด} {x.x} · {จุด} {x.x} °C" (2 or more sites) · sites line "จุดที่อุ่นกว่าบนเท้า{ข้าง}: {จุด} · {จุด}" · map labels "เท้า{ข้าง} {จุด} และ{จุด}อุ่นกว่าเท้า{อีกข้าง}" / "เท้า{อีกข้าง} จุดวัดความอุ่นทั้ง 8 จุด" |
+| Zone and site names (S8D, draft; 6 since S11; §5) | "นิ้วหัวแม่เท้า" · "โคนนิ้วหัวแม่เท้า" · "กลางหน้าเท้า" · "โคนนิ้วก้อย" · "ขอบเท้าด้านนอก" · "กลางส้นเท้า"; regions "ปลายเท้า" · "ขอบเท้าด้านนอก" · "ส้นเท้า". Retired, only in alerts a v1.6 build stored: "อุ้งเท้า" (region "อุ้งเท้า") · "ส้นเท้าด้านนอก" (region "ส้นเท้า") |
+| `TEMP_DELTA` detail map (S8D-1 / S8D-2, draft; §7.3) | Detail row "จุดที่เกินเกณฑ์" "{จุด} {x.x} · {จุด} {x.x} °C" (2 or more sites) · sites line "จุดที่อุ่นกว่าบนเท้า{ข้าง}: {จุด} · {จุด}" · map labels "เท้า{ข้าง} {จุด} และ{จุด}อุ่นกว่าเท้า{อีกข้าง}" / "เท้า{อีกข้าง} จุดวัดความอุ่นทั้ง {n} จุด" (6) |
 | My feet, Temperature layout A (S8D-2, draft; §8.2) | Card "ความอุ่นซ้าย–ขวา ตอนนี้" · legend "จุดที่อุ่นกว่า" / "ใกล้เคียงกัน" / "ยังวัดไม่ได้" · "จุดที่ต่างกันมากที่สุดตอนนี้" · row notes "เท้าซ้ายอุ่นกว่า" / "เท้าขวาอุ่นกว่า" / "ใกล้เคียงกัน" · no rows "ต้องเชื่อมต่อทั้งสองข้าง" / "ยังวัดไม่ได้" · chart note "เส้นนี้คือจุดที่ต่างกันมากที่สุดในแต่ละครั้ง แอปจะเตือนเมื่อจุดเดียวกันขึ้นถึงแถบสีแดงติดกัน {n} ครั้ง" (for the medical review: two readings above the band from different sites raise no alert) · chart summary "จุดที่ต่างกันมากที่สุด…องศาที่{จุด}" (§8.4) · table "อุณหภูมิตอนนี้ (°C)" "จุด" / "ซ้าย" / "ขวา" / "ต่าง" · quality "ดีทั้ง 16 จุด" · map labels (§13) |
 | Gait notes | DATA-CONTRACT §8.3.1 (5 texts, owned by the contract) |
 | Gait tab (S8A, draft; §8.5) | Class descriptions: "เดินกะเผลก" "ลงน้ำหนักข้างหนึ่งสั้นกว่าอีกข้าง" · "เดินลงส้นเท้า" "น้ำหนักลงที่ส้นเท้า ปลายเท้าแตะพื้นน้อย" · "เดินบิดปลายเท้า" "ปลายเท้าหันเข้าด้านในหรือออกด้านนอกขณะเดิน". Model below `minConfidence`: "ประเมินด้วยกฎพื้นฐาน เพราะโมเดล AI ยังไม่มั่นใจพอ" · details "กฎพื้นฐาน (โมเดล AI ยังไม่มั่นใจพอ)". No quiet-standing baseline (S9): "ประเมินด้วยกฎพื้นฐาน เพราะยังไม่ได้บันทึกค่ายืนนิ่ง" · details "กฎพื้นฐาน (ยังไม่ได้บันทึกค่ายืนนิ่ง)". No data: "ยังไม่มีข้อมูล" · "ต้องเชื่อมต่อแผ่นรองเท้าทั้งสองข้างก่อน". PTI asymmetry detail "{n}% (ค่าอ้างอิง {asymmetry.ptiPct}% · ยังไม่ใช้แจ้งเตือน)" |

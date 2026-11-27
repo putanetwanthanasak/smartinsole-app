@@ -1571,7 +1571,13 @@ power bank and a spare USB cable on study days. Written into
 `docs/STUDY-CAPTURE.md` and `docs/STUDY-FALLBACK.md` (now a "retired"
 page) in S9-1 (report 039).
 
-## 64. `concentrationPct` 40 % was set for 6 sensors **(found in S8D-1)** — OPEN — SR (S10 sort; `docs/SESSIONS.md` SR checklist)
+## 64. `concentrationPct` 40 % was set for 6 sensors **(found in S8D-1)** — RESOLVED by design in S11 (6 zones again); the value is still checked at SR
+
+**S11 (DATA-CONTRACT v1.7, 2026-11-25):** each foot has 6 zones again, so
+an even load is 16.7 % per zone and 40 % has the meaning it was set with.
+The test is now "an even load over 6 zones". SR still records the
+top-zone share (SR checklist item 8): 40 % is provisional for real
+Velostat sensors. The S8D-1 text below is the history.
 
 `LOAD_CONCENTRATION` keeps `asymmetry.concentrationPct` 40 % (user decision
 2026-10-29: not changed silently). Over 8 zones an even load is 12.5 % per
@@ -1582,7 +1588,12 @@ whether to change the value before the study (12 Nov). A test documents
 the current behaviour (`alert_engine_test.dart`, "an even load over 8
 zones").
 
-## 65. `steps.contactKpa` and the gait PTI shares now sum 8 zones **(found in S8D-1)** — OPEN — SR (S10 sort; `docs/SESSIONS.md` SR checklist)
+## 65. `steps.contactKpa` and the gait PTI shares now sum 8 zones **(found in S8D-1)** — RESOLVED by design in S11 (6 zones again); the values are still checked at SR
+
+**S11:** the sums are over 6 zones again; heel = site 5, forefoot = 0–3,
+as when the values were tuned. SR's confusion table and step hand count
+(SR checklist items 5 and 9) still check them on real sensors. The S8D-1
+text below is the history.
 
 `steps.contactKpa` (10) is compared with the sum of all zones' kPa, which
 now has 8 terms; `gait.toeHeelPtiPct` and `heelForefootPtiPct` are shares of
@@ -1592,12 +1603,25 @@ instructed gaits together with BACKLOG 49 and 51.
 
 ## 66. Model B's temperature features name the old 2 sites **(found in S8D-1)** — OPEN, before Model B training — after study (S10 sort)
 
+**S11:** now over 6 sites per foot (DATA-CONTRACT v1.7 §7.3 note); Model
+A's input is 24 channels again (`model_input.json` v3).
+
 DATA-CONTRACT §7.3 features 0–5 are forefoot / heel temperatures and ΔT.
 With 8 sites per foot they have to be redefined (per site, or the largest
 |ΔT| and its site) with the AI team before Model B is trained. Model A is
 not affected beyond its 28-channel input (done in S8D-1).
 
-## 67. Send DATA-CONTRACT v1.6 to the hardware team **(S8D-1)** — OPEN — user action before the boards (~8 Nov)
+## 67. Send DATA-CONTRACT v1.7 to the hardware team **(S8D-1; v1.7 since S11)** — OPEN — user action before the boards
+
+**S11:** send v1.7 instead. Appendix C now describes 6 sites of the 8
+pads, the 200-byte sensor packet, the 26-byte temperature v2 (quality at
+offset 20), the 6-channel calibration JSON (381 bytes compact in the
+example), what the app rejects in which order, and asks which mux channel
+each site uses, avoiding both halves of a bridged pair (report 043: C05 =
+C06). `mobile/test/ble/appendix_c_test.dart` keeps its numbers and
+examples equal to the code. On the first real-board connection,
+Diagnostics must show `N 6 · temperature v2, 6 sites · rejects 0`. The
+S8D-1 text below is the history.
 
 Appendix C of `docs/DATA-CONTRACT.md` is the one-page summary for the
 hardware team: channel order, the 232-byte sensor packet, temperature v2,
@@ -1895,3 +1919,9 @@ vector is 492 bytes (20 spare), so fitted per-sensor `a`/`b` written with
 long decimals could overflow. A rule like "at most 4 significant digits
 for `b`, integers for `a` and `offset_adc`" would settle it; this needs the
 user's OK as a contract change.
+
+**S11 (6 channels):** the 6-channel example is 381 bytes compact, and
+FW-1's stored digits give at most 481 bytes even with a 32-character id
+(`test_calibration.cpp`), so our firmware always fits. Firmware that
+writes long decimals could still overflow; the digit rule stays open for
+the hardware team's track.

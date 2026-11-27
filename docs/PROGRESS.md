@@ -205,11 +205,14 @@ is its report in `docs/reports/` (019 onward). In short:
 | S8D | 8 FSR + 8 NTC per foot (DATA-CONTRACT v1.6) and its UI | 037, 038 |
 | S9 | Step merge, Model A preprocessing, foot alert notifications, one baseline function, release APK, Note 10 checkpoint | 039, 040 |
 | S10 | Wrap-up before SR: one sound per cause, app name and icons, large-text and Thai line-break fixes, BACKLOG sort, SR checklist | 041 |
+| SR-1, FW-1 | The real right board checked from the laptop (self-test sketch, no BLE); our firmware for the real boards (`firmware/insole/`, waits for the pin map) | 042, 043 |
+| S11 | 6 sites per foot (DATA-CONTRACT v1.7: v1.6 sites 0–5, a Velostat sensor and an NTC at each; the insoles keep 8 pads): data path, firmware, tools, Appendix C with a drift test; UI at 6 sites, release 1.0.0+7 | 044, 045 |
 
-**Where it stands (2026-11-02):** every screen is built and has been run
-on the Note 10 with both simulator boards. What remains before the study
-(12 Nov) is S10b (the medical expert's text fixes) and SR (8–11 Nov, the
-real boards; checklist in `docs/SESSIONS.md` §3 SR). Everything else in
-`docs/BACKLOG.md` is marked "after study": the study phone's build is
-frozen 12–30 Nov. Model A arrives after data collection (late Nov) as two
-asset files in `mobile/assets/models/`.
+**Where it stands (2026-11-27):** every screen is built and runs with
+both simulator boards at 6 + 6 (S11). Before the study: S10b (the medical
+expert's text fixes, the no-battery "USB" guard, BACKLOG 80, build +8),
+the real boards' firmware (FW-1 or the hardware team's, to v1.7) and SR
+(checklist in `docs/SESSIONS.md` §3 SR). The study starts when the IRB
+approves it (second round in review; no fixed date). Everything else in
+`docs/BACKLOG.md` is marked "after study". Model A arrives after data
+collection as two asset files in `mobile/assets/models/`.
