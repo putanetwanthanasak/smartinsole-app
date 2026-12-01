@@ -478,9 +478,10 @@ this:
   `-TEST`; S10b's guard then refuses `SI-` captures). Line noise would
   have to form one of those lines exactly, newline included.
 
-Possible hardening, not done (FW-1 is still waiting for the pin map):
-ignore serial commands while streaming to a central, or ask for a
-confirming second line before `cal test`.
+Hardening (user, 2026-12-02; later FW-1 step, not S10b): **ignore the
+`cal set` and `cal test` commands while streaming to a central**, with a
+`[cal] refused: streaming` line, so noise during a study session cannot
+change anything. A confirming second line before `cal test` is optional.
 
 ## 8. Leftovers and decisions needed
 
@@ -495,7 +496,9 @@ confirming second line before `cal test`.
   3. flash backup;
   4. flash the right board;
   5. board_check acceptance (`compare.py` needs updating for battery 255 and
-     the C3 saturation ceiling).
+     the C3 saturation ceiling);
+  6. ignore `cal set` / `cal test` while streaming (§7, user 2026-12-02),
+     with a native test.
 - BACKLOG: the app's kPa at count 4095.
 - After PR #37 merges:
   - add to S10b: refuse SI- captures and show "USB" when battery_pct is
