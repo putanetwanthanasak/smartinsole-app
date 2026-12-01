@@ -125,6 +125,26 @@ touching high MTH1, ring over it). Options: keep 8 / 11 / 14 (current,
 decision 34); or something like 7 / 10 / 12 with ring + 5, which keeps a
 gap between any two levels. A change would go into S10b's build +8.
 
+### User decisions after the checkpoint (2026-12-02)
+
+- **Dots:** 7 / 10 / 12 with the trigger ring at + 5, built in S10b
+  (build +8); DESIGN-SPEC decision 36. Measured before recording it: at
+  those sizes a ring around a high MTH1 or MTH5 dot still reaches
+  2.5–3.3 units over a low MTH2–3 dot (5.5–6.3 over a medium), and two
+  high neighbours' outlines overlap by about 2. So "a ring never covers a
+  neighbour" needs one more step; proposed for S10b: draw all trigger
+  rings beneath all dots. DESIGN-SPEC §1 lists it as open.
+- **Item 4's sound:** left to STUDY-CAPTURE step 0 ("one test foot alert
+  is heard" before the first participant).
+- **Stray serial bytes:** added to report 043 §7 (item 6) as a requirement
+  for the real insole firmware: no single-character commands, nothing on
+  serial that injects data, and a deliberate multi-character command for
+  anything that changes what the insole reports. FW-1's own parser was
+  checked and already meets it (043 §7, "FW-1's own serial input").
+- **Item 6 (baseline accepted):** moved to SR with a person standing on
+  the real insoles (SR checklist item 3).
+- **Force-stop:** never force-stop the app without asking.
+
 ## 7. Build numbers on the study phone
 
 | Build | Session | SHA-256 |

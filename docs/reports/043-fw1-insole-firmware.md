@@ -445,6 +445,43 @@ scripts saved next to the session.
    - one sheet across all sensors, or separate pieces?
    - is any sensor preloaded by the insole layers?
 
+6. **Serial input must never make fake data (user requirement,
+   2026-12-02, after report 045):** the study firmware must not accept
+   single-character serial commands, or any command that injects synthetic
+   or test data into the sensor stream. Any command that changes what the
+   insole reports (calibration, test values) must need a deliberate,
+   multi-character command ended by a newline, so USB noise can never
+   create fake study data. Why: when a simulator board was plugged in on
+   2026-12-02, 25 stray `p` bytes reached it 0.3 s after boot, even with
+   the ModemManager udev rule in place, and the simulator's one-character
+   scenario command made the phone raise a real `PRESSURE_PEAK` from
+   synthetic data (report 045 §3). Please confirm your firmware reads no
+   single-character commands, and list every serial command it accepts.
+
+### FW-1's own serial input (checked 2026-12-02)
+
+`firmware/insole/src/main.cpp` `loop()` / `handleLine()` already meets
+this:
+
+- input is collected into a line and acted on only at `\n`; a line longer
+  than the buffer is dropped whole (`[cmd] line longer than …, ignored`);
+- each command is an exact match of the whole line (`strcmp`), or the
+  exact prefix `cal set ` for one; anything else only prints the help;
+- there are no single-character commands and no scenario or synthetic-data
+  commands: the simulator's `n` / `t` / `p` / `?` exist only in
+  `firmware/simulator/`;
+- the commands are `cal` (print), `raw on` / `raw off` (serial log only),
+  `cal set <json>` (strict parse of exactly 6 channels within 512 bytes;
+  refused whole on any error) and `cal test`;
+- the two that change what the insole reports are `cal set <json>` and
+  `cal test` (restores the test calibration, whose `device_id` ends in
+  `-TEST`; S10b's guard then refuses `SI-` captures). Line noise would
+  have to form one of those lines exactly, newline included.
+
+Possible hardening, not done (FW-1 is still waiting for the pin map):
+ignore serial commands while streaming to a central, or ask for a
+confirming second line before `cal test`.
+
 ## 8. Leftovers and decisions needed
 
 - **User:** the open §5 decision (TARE and R for Velostat).

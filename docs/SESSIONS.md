@@ -335,8 +335,9 @@ boards unless noted; record each result in the SR report.
    volume up, not only the ringer; one test foot alert heard at the
    volunteer's volume, outside a capture. A second alert for the same foot
    within 2 min is silent by design (BACKLOG 76, S10).
-3. **Baseline standing still** (040): the Researcher "บันทึกค่ายืนนิ่ง 30
-   วินาที" recording is accepted; refused as "moved" when the person
+3. **Baseline standing still** (040; S11-2 checkpoint item 6, report
+   045): with a person standing on the real insoles, the Researcher
+   "บันทึกค่ายืนนิ่ง 30 วินาที" recording is accepted; refused as "moved" when the person
    shifts, and on a disconnect. If refused standing still, record the
    walking-gate statistic and tune `motion.walkingAccelG`.
 4. **Trial 00 in a rehearsal** (040): Saved shows "Baseline … OK" with
@@ -469,7 +470,7 @@ boards unless noted; record each result in the SR report.
   - apply the reviewed wording to the app's copy and Appendix A; reapply the Thai word joiners to any edited phrase with `keepTogether` (S10, `mobile/CLAUDE.md`) and extend the line-break test to it;
   - **no-battery boards (report 043, contract v1.6 addendum 2):** when `battery_pct` is 255 (`battery_mv` 0, external power), show "USB" instead of a percentage wherever the battery is shown, and refuse to start an `SI-` research capture on such a board (`TEST-` captures stay allowed), with the reason on the pre-check;
   - **BACKLOG 80 (board binding):** the user's decision on how the first connect picks the study's own board (procedure, `device_id` on Connection/readiness, or an expected `device_id` per foot);
-  - **from the S11-2 checkpoint (report 045):** BACKLOG 82 (Safe banner lines through `keepTogether`), BACKLOG 83 (check that a reminder fires on time on the Note 10 when the app has not been opened that day), and the pressure dot sizes if the user changes them;
+  - **from the S11-2 checkpoint (report 045):** BACKLOG 82 (Safe banner lines through `keepTogether`), BACKLOG 83 (check that a reminder fires on time on the Note 10 when the app has not been opened that day), and the pressure dots at 7 / 10 / 12 with the trigger ring at + 5 (DESIGN-SPEC decision 36; §1 lists what is still open: rings beneath all dots, and the no-data and row-dot sizes);
   - release **1.0.0+8** (S11 is +7), `tool/check_release_resources.sh`, short Note 10 check.
 - **Done when:** the phone shows the reviewed text, a USB-powered board reads "USB" and cannot start an `SI-` capture, and BACKLOG 80 is closed as decided.
 
