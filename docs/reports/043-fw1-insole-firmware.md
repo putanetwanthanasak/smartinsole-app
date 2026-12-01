@@ -499,6 +499,24 @@ change anything. A confirming second line before `cal test` is optional.
      the C3 saturation ceiling);
   6. ignore `cal set` / `cal test` while streaming (§7, user 2026-12-02),
      with a native test.
+- **Bench saturation check, as soon as an FSR is wired to a board (user,
+  2026-12-02; does not wait for S10b).** The new sensors are round
+  thin-film FSRs, a generic FSR 402-style part; the datasheet range is not
+  trusted. Question: **does the reading still rise above 200 kPa?**
+  - Adapt `tools/calibration/cal_trial.py`: puck = an AAA battery standing
+    on its **flat negative end** (Ø 10.5 mm, 86.6 mm², smaller than the
+    FSR's active circle; never on the positive nub, whose small face would
+    multiply the pressure); the 20 mm coin is too big for this sensor.
+  - Loads: the 1.5 L bottle at 500 / 1000 / 1500 ml, then two bottles
+    stacked if available. On the AAA face 1 kg ≈ 113 kPa, so with about
+    40 g of bottle: 0.54 kg ≈ 61 kPa, 1.04 ≈ 118, 1.54 ≈ 174; 200 kPa
+    needs 1.77 kg, so **only the stacked bottles (2–3 kg ≈ 230–345 kPa)
+    test the threshold**. Weigh anything placed between bottle and battery
+    (a small rigid plate helps balance) and add it to the load.
+  - Each hold starts on Enter after placing; rest between loads; 2 rounds.
+  - Needed from the user first: the pull-down value (1 kΩ until told
+    otherwise), the active-circle diameter, and which board / channel the
+    FSR is wired to. Flash nothing without the hardware team's OK.
 - BACKLOG: the app's kPa at count 4095.
 - After PR #37 merges:
   - add to S10b: refuse SI- captures and show "USB" when battery_pct is
