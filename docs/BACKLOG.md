@@ -1961,3 +1961,29 @@ them under its own summary (id 2147483647), whose small icon is the
 reminder's camera. Each foot alert inside still shows the footprints
 icon and "SmartInsole". Setting an explicit `groupKey` per channel (alerts
 vs reminders) would give foot alerts their own footprints header.
+
+## 85. The FOOT_CHECK_FINDING title leaves "ดู" alone on its line **(found while recording the expert-review clips, 2026-12-02)** — OPEN — S10b
+
+Foot-check finding result (opened from the Alerts list): the title
+"พบสิ่งที่ควรให้แพทย์ดู" wraps as "พบสิ่งที่ควรให้แพทย์ / ดู" on the
+emulator (1080 px, Thai, font scale 1.0, app text size "ใหญ่"). Fix in
+S10b: keep "แพทย์ดู" (or "ให้แพทย์ดู") together through `keepTogether`
+and add the title to the line-break guard.
+
+## 86. A foot-check finding saved without photos still talks about photos **(found while recording the expert-review clips, 2026-12-02)** — OPEN — S10b
+
+A finding saved answer-only (no photos; the sample alert's check) shows
+"ควรทำ: ไปพบแพทย์หรือพยาบาลภายใน 1–2 วัน และนำรูปที่ถ่ายไว้ไปให้ดู" in
+the Alerts list and on its result screen, and offers "ดูรูปที่บันทึกไว้".
+Fix in S10b (user, 2026-12-02): a finding without photos must not tell the
+volunteer to show photos and must not offer "ดูรูปที่บันทึกไว้"; the
+expert reviews the photo-free wording.
+
+## 87. PTI detail can show the measured value equal to the threshold **(found while recording the expert-review clips, 2026-12-02)** — OPEN — S10b
+
+`PRESSURE_PTI` detail › ดูตัวเลขละเอียด showed "ค่าที่วัดได้ 80 kPa·s
+เฉลี่ยต่อก้าว" and "เกณฑ์ 80 kPa·s เฉลี่ยต่อก้าว": the alert fires above
+the threshold, but both round to the same whole number. Fix in S10b
+(user, 2026-12-02): show a decimal where rounding would make them equal,
+or say "above the limit" explicitly. Check the other codes' measured vs
+threshold lines for the same rounding.
