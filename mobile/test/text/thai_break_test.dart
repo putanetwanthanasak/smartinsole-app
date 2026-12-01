@@ -50,6 +50,18 @@ void main() {
         expect(withoutJoiners(z.displayTh), z.nameTh);
       }
     });
+
+    // S11: v1.6's sites 6/7 are no longer read, but stored alerts still
+    // show their names (foot_layout `retired`), so they stay in the table.
+    test('every retired site and region name is in the table', () {
+      expect(footLayout.retired, isNotEmpty);
+      for (final r in footLayout.retired) {
+        expect(thaiWords, contains(r.nameTh));
+        expect(thaiWords, contains(r.regionTh));
+        expect(withoutJoiners(r.displayTh), r.nameTh);
+        expect(withoutJoiners(r.regionTitleTh), r.regionTh);
+      }
+    });
   });
 
   test('every site and region named in alert body copy is kept whole', () {
@@ -287,6 +299,21 @@ void main() {
           check(c.detail, AppText.body, '$at detail');
           check(c.todo, AppText.body, '$at todo');
           if (c.homeDetail case final d?) check(d, AppText.body, at);
+        }
+        // An alert a v1.6 build stored at a retired site (S11).
+        for (final r in footLayout.retired) {
+          final c = alertCopyFor(
+            code,
+            side: side,
+            retired: r,
+            value: 2.5,
+            threshold: 5,
+          );
+          final at = '${code.name} ${side.name} ${r.id}';
+          check(c.title, AppText.pageTitle, '$at title', title: true);
+          check(c.title, AppText.bodyStrong, '$at list', title: true);
+          check(c.detail, AppText.body, '$at detail');
+          check(c.todo, AppText.body, '$at todo');
         }
       }
     }

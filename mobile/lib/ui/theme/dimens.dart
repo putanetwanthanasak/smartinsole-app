@@ -80,10 +80,15 @@ abstract final class Dimens {
   static const feetFootHeight = 241.0;
   static const feetFootGap = 40.0;
 
-  /// A top-zone row's dot is the level's radius × this (§8.1). 1.12 keeps
-  /// the rows' dots the size they had before the 8-zone radii (0.8 × the
-  /// boards' 8 / 11 / 14).
-  static const zoneRowDotScale = 1.12;
+  /// A top-zone row's dot is the level's radius × this (§8.1): the boards'
+  /// 0.8 × 8 / 11 / 14. (S8D-2 used 1.12 × its 6 / 8 / 10 for the same
+  /// size; S11 put the radii back, so the scale goes back too.)
+  static const zoneRowDotScale = 0.8;
+
+  /// A Temperature top-3 row's site dot is the site radius × this (§8.2):
+  /// 8 × 1.12, the size since S8D-2, in a slot as wide as a high pressure
+  /// row dot so the two tabs' rows line up.
+  static const tempRowDotScale = 1.12;
 
   // Summary banner (§5): padding 16 20, gap 12, 44 circle, 26 icon.
   static const bannerCircle = 44.0;

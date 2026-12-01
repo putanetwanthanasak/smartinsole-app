@@ -87,8 +87,9 @@ lib/
   ble/                 wire format: parser (N FSR channels), ParseResult /
                        RejectReason, calibration, ADC → kPa (S2A);
                        per-foot BleDataSource, BleHub, BleCentral (S3A);
-                       contract v1.6 (S8D): temperature v2 (8 sites), an
-                       insole with N ≠ 8 refused
+                       contract v1.7 (S11): temperature v2 (6 sites,
+                       8 + 3 × count bytes), an insole with N ≠ 6
+                       refused
   device/              DeviceManager (S4): DeviceClock (unix time per
                        sample), 50 Hz FootBatch stream, 10 Hz
                        DisplaySnapshot, read-time staleness, ΔT,
@@ -101,7 +102,9 @@ lib/
                        README.md and docs/STUDY-CAPTURE.md)
   config/              thresholds.json loader (thresholdsProvider) and the
                        foot layout (foot_layout.dart mirrors
-                       shared/sensor_layout.json: 8 sites per foot, ids,
+                       shared/sensor_layout.json: 6 sites per foot
+                       (v1.7), the retired v1.6 sites 6/7 as names only
+                       for old data, ids,
                        names, mm positions; a test keeps them identical)
   rules/               AlertEngine (S7): the 8 contract alert rules on
                        the 50 Hz path, walking gate, step detector,
@@ -175,7 +178,7 @@ lib/
                        my_feet/ = My feet (S6B part 2): view model
                        (MyFeetController: 2 s peaks + engine figures),
                        copy, chart model (pairing, gaps, summary; one
-                       series, the largest |ΔT| of the 8 sites, S8D-2),
+                       series, the largest |ΔT| of the 6 sites, S8D-2),
                        Pressure and Temperature tabs (Temperature =
                        DESIGN-SPEC §8.2 layout A); S8A added the
                        Gait tab (gait_model, gait_copy, gait_tab);
@@ -290,7 +293,9 @@ site name or strand a short last word. `lib/text/thai_break.dart`
   bold, Home status 32 px): short words are joined too; a long name
   joined whole is wider than the line at 1.88 × on a 360 dp phone, so it
   goes through `keepTogetherInTitle` (`titleParts`: "โคน / นิ้วหัวแม่เท้า",
-  "ขอบเท้า / ด้านนอก", "ส้นเท้า / ด้านนอก"; `FootZone/FootRegion.titleTh`).
+  "ขอบเท้า / ด้านนอก", "ส้นเท้า / ด้านนอก"; `FootZone/FootRegion.titleTh`;
+  the retired v1.6 names stay in `thaiWords`/`titleParts` because stored
+  alerts still show them, and the guard tests cover them, S11).
   "แผ่นรองเท้า" stays plain for the same reason. The guard test holds
   titles to more than word boundaries: no break inside any short
   `thaiWords` phrase, joined or not.
@@ -319,15 +324,22 @@ site name or strand a short last word. `lib/text/thai_break.dart`
   (`lengthMismatch`, catches a wrong FSR count).
 - Any change to parsing or unit conversion must keep
   `test/ble/test_vectors_test.dart` passing. The vectors come from the TS
-  code and are never hand-edited (`temperature_v2.json` and the N = 8 /
-  N = 4 sensor files are constructed by `generate.mjs`, since the frozen
-  TS parser has no v1.6).
-- Contract v1.6 (S8D): the temperature packet is exactly 32 bytes with
-  count 8 (`tempLength`, `tempCount`; the old 12-byte packet is
-  rejected), and an insole whose calibration has N ≠ 8 is refused
+  code and are never hand-edited (`temperature_v2.json`,
+  `temperature_v2_8sites.json` and the N = 8 / N = 4 sensor files are
+  constructed by `generate.mjs`, since the frozen TS parser has no v2).
+- Contract v1.7 (S11): the temperature packet is `8 + 3 × count` bytes and
+  must have count 6 (26 bytes). Checked in this order: the 12-byte v1
+  packet, a packet shorter than its header, or a length that does not
+  match its own count → `tempLength`; a self-consistent count other than
+  6 (v1.6's 32-byte count-8 packet) → `tempCount`; quality above 2 →
+  `invalidQuality`. An insole whose calibration has N ≠ 6 is refused
   (`calibrationFsrCount`, "calibration rejected"). Diagnostics shows each
-  foot's `format` line (`N 8 · temperature v2, 8 sites · rejects 0` on a
+  foot's `format` line (`N 6 · temperature v2, 6 sites · rejects 0` on a
   correct board): the SR first-connection check reads it.
+- DATA-CONTRACT Appendix C (the hardware team's page) is held to the code
+  by `test/ble/appendix_c_test.dart`: its byte counts, offsets and hex
+  examples must equal the parser constants and the vectors. Change the
+  appendix, the constants or the vectors together.
 
 ## BLE connection rules
 
@@ -413,6 +425,6 @@ site name or strand a short last word. `lib/text/thai_break.dart`
   (`--dart-define=MOCK=<preset>`). Their test checks each preset against
   `shared/thresholds.json`; when a threshold changes, fix the preset, not
   the test.
-- **The Note 10 is used only at its checkpoints:** after S3A, S4, S4C, S5, SR,
+- **The Note 10 is used only at its checkpoints:** after S3A, S4, S4C, S5, SR, S11-2,
   S8C and S9 (real Bluetooth / real camera; `docs/SESSIONS.md`). Write a checklist for the user and wait for
   their results; never mark those checks passed yourself.

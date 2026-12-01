@@ -5,7 +5,7 @@
 
 ---
 
-## Status (2026-11-02)
+## Status (2026-11-27)
 
 | Session | Result | PR / report |
 |---|---|---|
@@ -31,12 +31,14 @@
 | S8D-2 | ✅ UI for 8 sites (Temperature layout A, alert map, dot sizes) | PR #34 · report 038 |
 | S9-1 | ✅ Step merge (BACKLOG 51), preprocessing "ทางเอ", foot alert notifications | PR #35 · report 039 |
 | S9-2 | ✅ One baseline function, release 1.0.0+5, Note 10 checkpoint (items 1 and 5 moved to SR) | PR #36 · report 040 |
-| S10 | ⏳ Wrap-up before SR: BACKLOG sort, 76, 56, 54, Thai line breaks, docs, SR checklist, release 1.0.0+6 | this PR · report 041 |
-| S11-1 | ⏳ 6 sites per foot (6 FSR + 6 NTC, v1.6 indexes 0–5): data path, DATA-CONTRACT v1.7, simulator and FW-1 at 6 + 6, laptop tools | `work/six-sites` · report 044 |
-| S11-2 | ⏳ 6 sites per foot: UI, docs, release 1.0.0+7, Note 10 checkpoint (with the S10 phone checks) | `work/six-sites-ui` · report 045 |
+| S10 | ✅ Wrap-up before SR: BACKLOG sort, 76, 56, 54, Thai line breaks, docs, SR checklist, release 1.0.0+6 (its Note 10 checks moved to S11-2) | PR #37 · report 041 |
+| SR-1 | ✅ Step 1: the real right board checked against DATA-CONTRACT v1.6 from the laptop (it ran a self-test sketch, no BLE) | PR #38 · report 042 |
+| FW-1 | ◐ Step a merged: our firmware for the real boards (`firmware/insole/`), right-board sensor findings; waits for the hardware team's pin map | PR #39 · report 043 (in progress) |
+| S11-1 | ✅ 6 sites per foot (6 FSR + 6 NTC, v1.6 indexes 0–5): data path, DATA-CONTRACT v1.7, simulator and FW-1 at 6 + 6, laptop tools, Appendix C drift test; both simulators reflashed and checked live | PR #40 · report 044 |
+| S11-2 | ⏳ 6 sites per foot: UI, docs, release 1.0.0+7, Note 10 checkpoint (with the S10 phone checks) | this PR · report 045 |
 | S10b | ⏳ Expert text fixes + build 1.0.0+8 (after S11; was +7), the battery-255 "USB" / `SI-` capture guard, BACKLOG 80 | — |
-| SR | ⏳ 8–11 Nov with the real boards (checklist in §3 SR) | — |
-| Study | ⏳ starts Thu 12 Nov; study phone build frozen 12–30 Nov | — |
+| SR | ⏳ with the real boards once their firmware passes (checklist in §3 SR); SR-1 done | — |
+| Study | ⏳ waits for IRB approval (second round in review since 2026-11-09; no fixed date) | — |
 
 **Demo state of the app:** installed on the Note 10 as release 1.0.0+5 (S9-2; S10 brings 1.0.0+6, S11 1.0.0+7); every screen is built. From S11-1 the app, the simulator and FW-1 are on 6 sites per foot (6 FSR + 6 temperature, contract v1.7); the phone build before 1.0.0+7 still expects 8 + 8.
 
@@ -103,7 +105,7 @@ If real boards are not ready by 8 Nov, SR runs on the simulator boards (8 + 8 si
 - **S8B:** REBOOT/TARE guard (BACKLOG 21).
 
 ### Waiting on others
-- **Phumirapee (hardware):** firmware to DATA-CONTRACT v1.6 (8 FSR + 8 NTC, 232-byte sensor packets, 32-byte temperature v2; the contract's Appendix C is the hand-off the user sends); exact-length packets; SET_RATE must not change the real rate (or add a spacing field); contract gap BACKLOG 19. (Count and positions decided 2026-10-29.)
+- **Phumirapee (hardware):** firmware to DATA-CONTRACT v1.7 (6 sites per foot of the 8 pads, 200-byte sensor packets, 26-byte temperature v2, 6-channel calibration JSON; the contract's Appendix C is the hand-off the user sends); the mux channel of each of sites 0–5, avoiding both halves of a bridged pair (report 043: C05 = C06); exact-length packets; SET_RATE must not change the real rate (or add a spacing field); contract gap BACKLOG 19. (Reduced from 8 + 8 to 6 + 6 on 2026-11-25.)
 - **Phumirapee:** real boards ready about 8 Nov for SR. **Update 2026-11-09 (SR-1, report 042):** the right board arrived running a hardware self-test sketch with no BLE (MPU6050 and SD card present); the left board `INSOLE-L-001` runs their firmware 1.6, whose calibration JSON is cut off at 511 bytes (BACKLOG 78, 79). **New plan, agreed with the hardware team:** each side writes its own v1.6 firmware for the real boards; whichever passes first is used on both insoles. Ours is FW-1 (`firmware/insole/`, report 043). Their left board stays theirs: no connection to it without their agreement.
 - **Advisor (2026-10-26):** daily foot check in scope?; IRB notification needed?; medical expert to review advice text; NTC 6 per foot.
 - **User:** a full-app redesign started on 2026-10-20 (three Home directions A/B/C on the design canvas). Pick one before S5; the Alerts and Temperature designs are needed before S6B. DESIGN-SPEC is updated after the choice.
@@ -308,13 +310,13 @@ Additional info: [optional]
 - **Requires:** S4C, S5, S6A, S7, S6B merged; real boards from Phumirapee (fall back to the simulator if not ready).
 - **Do:** run the full protocol from proposal doc 03 end to end on the phone (about 75 minutes): device checklist, calibration, 5 trials, warm-compress alert check, the 3 usability tasks, export. Confirm the alert text the volunteers will see is the version the medical expert reviewed. Install the final build.
 - **Verify (user runs it, sends results):** all trial files complete at 50 Hz with no unexplained gaps; alerts appear with times recorded; nothing on the phone needs the laptop.
-- **First, on the first real-board connection (added in S8D, user decision 2026-10-29):** on Researcher › Diagnostics, each foot must show N = 8 (from its calibration), "temperature v2, 8 sites" and 0 rejects. If not, **stop** and compare the boards' packets and calibration JSON against DATA-CONTRACT v1.6 Appendix C before anything else: the app refuses N ≠ 8, the old 12-byte temperature packet and any temperature packet that is not 32 bytes with count 8, by design.
+- **First, on the first real-board connection (added in S8D, user decision 2026-10-29):** on Researcher › Diagnostics, each foot must show N = 6 (from its calibration), "temperature v2, 6 sites" and 0 rejects (v1.7 since S11). If not, **stop** and compare the boards' packets and calibration JSON against DATA-CONTRACT v1.7 Appendix C before anything else: the app refuses N ≠ 6, the old 12-byte temperature packet and any temperature packet that is not 26 bytes with count 6, by design.
 - **Also check with the real boards (added in S7):**
   - **Step detection.** In one normal-gait trial, count the volunteer's steps by hand (per foot) and compare with the app's count of walking steps. These keys are provisional: `steps.contactKpa`, `minStanceMs` and `maxStanceMs`, `steps.mergeGapMs` (120 ms, added in S9, BACKLOG 51) and the walking gate `motion.*`. Adjust `thresholds.json` if the counts disagree. Kept after S9's fix (user decision 2026-10-25): a real foot with a weak midfoot is the case the fix targets, and only a hand count shows it works. Also note how many stances are rejected as too short (in the S7 simulator run, 16 of 43 right-foot stances were blips around `contactKpa`).
   - **Peak hold** (`pressure.peakHoldMs` 2500, provisional, user decision 2026-10-24). In the same trial, check that `PRESSURE_WATCH` / `PRESSURE_PEAK` hold steadily through a walk rather than ending and restarting between steps (one alert per walk, not one per stride), and that they end within a few seconds of stopping. Adjust it in `thresholds.json` if not.
   - **Walking gate statistic** (BACKLOG 42, user decision 2026-10-24). Record the gate statistic (mean |‖a‖ − 1 g| over `motion.walkingWindowMs`) in the standing calibration and in each normal-gait trial, and adjust `motion.walkingAccelG` in `thresholds.json` if standing and walking do not sit clearly on either side of it.
-  - **How often `PRESSURE_PTI` and `LOAD_CONCENTRATION` fire** during the normal-gait trials (from each session's `alerts.csv`). Both use provisional readings (BACKLOG 31); frequent firing on healthy volunteers' normal gait means the values need review before the study. **`asymmetry.concentrationPct` (40 %) was set for 6 sensors and now divides by 8 zones** (an even share drops from 16.7 % to 12.5 %); S8D kept it unchanged on purpose. Record the per-step top-zone share in the normal-gait trials and decide whether 40 % still means "one point carries too much" (BACKLOG 64). The same goes for `steps.contactKpa` (now a sum over 8 zones) and the `gait.*` shares (BACKLOG 65).
-  - **Rule-based gait classes** (added in S8A, user decision 2026-10-25). For each of the 5 gait trials, note the class the Gait tab shows (My feet › การเดิน, "(กฎพื้นฐาน)" results; the release build has no model) against the instructed gait, in a small confusion table (rows = instructed gait, columns = class shown; "no result" is a column). The `gait.*` keys in `thresholds.json` are provisional best guesses (DATA-CONTRACT §8 S8A addendum): tune them before 2026-11-12 if the table shows they misclassify. Since S8D the heel share is zones 5 + 7 and the forefoot share zones 0–3, out of 8 zones (BACKLOG 65). Rule-based classes are display-only estimates: they add no gait note (only Model A results do) and never change a level (rule 11). `rotated_foot` is model-only, so the rules can never show it.
+  - **How often `PRESSURE_PTI` and `LOAD_CONCENTRATION` fire** during the normal-gait trials (from each session's `alerts.csv`). Both use provisional readings (BACKLOG 31); frequent firing on healthy volunteers' normal gait means the values need review before the study. `asymmetry.concentrationPct` (40 %) was set for 6 sensors, and since S11 it divides by 6 zones again (BACKLOG 64 resolved by design). Still record the per-step top-zone share in the normal-gait trials: 40 % is provisional for real Velostat sensors. The same goes for `steps.contactKpa` (a sum over 6 zones) and the `gait.*` shares (BACKLOG 65).
+  - **Rule-based gait classes** (added in S8A, user decision 2026-10-25). For each of the 5 gait trials, note the class the Gait tab shows (My feet › การเดิน, "(กฎพื้นฐาน)" results; the release build has no model) against the instructed gait, in a small confusion table (rows = instructed gait, columns = class shown; "no result" is a column). The `gait.*` keys in `thresholds.json` are provisional best guesses (DATA-CONTRACT §8 S8A addendum): tune them before 2026-11-12 if the table shows they misclassify. Since S11 the heel share is zone 5 and the forefoot share zones 0–3, out of 6 zones (BACKLOG 65 resolved by design; S8D's 5 + 7 out of 8 is gone). Rule-based classes are display-only estimates: they add no gait note (only Model A results do) and never change a level (rule 11). `rotated_foot` is model-only, so the rules can never show it.
   - The warm-compress step is done with the session screen open, so its `TEMP_DELTA` lands in that session's `alerts.csv` (`docs/STUDY-CAPTURE.md`).
 - **Clear the test data before the first study session (added in S6B).** On the study phone, Research capture → **4 · App database (test data)** → *Clear app database (test data)* (2 confirmations; see `docs/STUDY-CAPTURE.md`). It deletes untagged alerts, temperature readings, daily summaries, foot checks and foot photos; it never deletes capture-tagged alerts, capture session folders or the export folder. Then restart the app and confirm on Researcher › Diagnostics (S8B) that "alerts N" equals "capture-tagged N".
 - **Done when:** the user is confident to run the study once the IRB approves it.
@@ -325,33 +327,36 @@ Every item that an earlier session sent to SR, in study-day order. Real
 boards unless noted; record each result in the SR report.
 
 1. **First real-board connection** (037, BACKLOG 67): Researcher ›
-   Diagnostics shows `N 8 · temperature v2, 8 sites · rejects 0` for each
-   foot; otherwise stop and compare against DATA-CONTRACT Appendix C.
+   Diagnostics shows `N 6 · temperature v2, 6 sites · rejects 0` for each
+   foot; otherwise stop and compare against DATA-CONTRACT v1.7 Appendix C.
    Also "missing at start" 0 after a few reconnects: the real firmware
    restarts `seq` at 0 on START (BACKLOG 19).
 2. **Kit and sound** (040 item 4, STUDY-CAPTURE step 0): notification
    volume up, not only the ringer; one test foot alert heard at the
    volunteer's volume, outside a capture. A second alert for the same foot
    within 2 min is silent by design (BACKLOG 76, S10).
-3. **Baseline standing still** (040): the Researcher "บันทึกค่ายืนนิ่ง 30
-   วินาที" recording is accepted; refused as "moved" when the person
+3. **Baseline standing still** (040; S11-2 checkpoint item 6, report
+   045): with a person standing on the real insoles, the Researcher
+   "บันทึกค่ายืนนิ่ง 30 วินาที" recording is accepted; refused as "moved" when the person
    shifts, and on a disconnect. If refused standing still, record the
    walking-gate statistic and tune `motion.walkingAccelG`.
 4. **Trial 00 in a rehearsal** (040): Saved shows "Baseline … OK" with
    1495–1501 samples per foot.
 5. **Step hand count** (037, BACKLOG 51, 65): one normal-gait trial, steps
    counted by hand per foot vs the app; checks `steps.contactKpa`
-   (8 zones), `minStanceMs`/`maxStanceMs` and `mergeGapMs` (120); note
+   (6 zones), `minStanceMs`/`maxStanceMs` and `mergeGapMs` (120); note
    the too-short stances.
 6. **Peak hold** (`pressure.peakHoldMs` 2500): one PEAK/WATCH per walk,
    ending within a few seconds of stopping.
 7. **Walking gate statistic** (BACKLOG 42): in the standing calibration
    and each normal-gait trial; adjust `motion.walkingAccelG` if needed.
-8. **PTI / concentration firing rate** (BACKLOG 31, 64): from each
-   session's `alerts.csv`; top-zone share per step over 8 zones; decide on
-   `asymmetry.concentrationPct` 40 % before 12 Nov.
-9. **Gait confusion table** (BACKLOG 49, 65): class shown vs instructed
-   gait for the 5 trials; tune `gait.*`.
+8. **PTI / concentration firing rate** (BACKLOG 31): from each
+   session's `alerts.csv`; top-zone share per step over 6 zones (40 % was
+   set for 6 sensors; BACKLOG 64 resolved by S11); confirm
+   `asymmetry.concentrationPct` before the study.
+9. **Gait confusion table** (BACKLOG 49): class shown vs instructed
+   gait for the 5 trials; tune `gait.*` (heel = zone 5, forefoot = 0–3 of
+   6 again; BACKLOG 65 resolved by S11).
 10. **Pressure thresholds and FSR curve** (BACKLOG 4, 12): note real peak
     kPa at heel strike and any raw ADC ≥ 3000; 75/200 kPa stay as agreed
     unless the user decides otherwise.
@@ -465,6 +470,7 @@ boards unless noted; record each result in the SR report.
   - apply the reviewed wording to the app's copy and Appendix A; reapply the Thai word joiners to any edited phrase with `keepTogether` (S10, `mobile/CLAUDE.md`) and extend the line-break test to it;
   - **no-battery boards (report 043, contract v1.6 addendum 2):** when `battery_pct` is 255 (`battery_mv` 0, external power), show "USB" instead of a percentage wherever the battery is shown, and refuse to start an `SI-` research capture on such a board (`TEST-` captures stay allowed), with the reason on the pre-check;
   - **BACKLOG 80 (board binding):** the user's decision on how the first connect picks the study's own board (procedure, `device_id` on Connection/readiness, or an expected `device_id` per foot);
+  - **from the S11-2 checkpoint (report 045):** BACKLOG 82 (Safe banner lines through `keepTogether`), BACKLOG 83 (check that a reminder fires on time on the Note 10 when the app has not been opened that day), and the pressure dots at 7 / 10 / 12 with the trigger ring at + 5 (DESIGN-SPEC decision 36; §1 lists what is still open: rings beneath all dots, and the no-data and row-dot sizes);
   - release **1.0.0+8** (S11 is +7), `tool/check_release_resources.sh`, short Note 10 check.
 - **Done when:** the phone shows the reviewed text, a USB-powered board reads "USB" and cannot start an `SI-` capture, and BACKLOG 80 is closed as decided.
 

@@ -203,7 +203,7 @@ class _SiteRow extends StatelessWidget {
               child: Center(
                 child: TempSiteDot(
                   mark: view.rowMark,
-                  radius: TempSiteColors.radius * Dimens.zoneRowDotScale,
+                  radius: TempSiteColors.radius * Dimens.tempRowDotScale,
                 ),
               ),
             ),
