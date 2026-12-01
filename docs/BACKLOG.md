@@ -1925,3 +1925,39 @@ FW-1's stored digits give at most 481 bytes even with a 32-character id
 (`test_calibration.cpp`), so our firmware always fits. Firmware that
 writes long decimals could still overflow; the digit rule stays open for
 the hardware team's track.
+
+## 82. The Safe banner line breaks inside "เกินไป" **(found at the S11-2 Note 10 checkpoint)** — OPEN — S10b
+
+My feet › Pressure, Safe banner (`my_feet_copy.dart`): the line
+"ยังไม่มีจุดใดรับน้ำหนักมากเกินไป" is plain text, so at the user's text
+scale (1.3) on the Note 10 it wraps as "…มากเกิน / ไป", although
+"เกินไป" is in `thaiWords`. The title "แรงกดกระจายดีทั้งสองข้าง" wraps as
+"…ทั้งสอง / ข้าง" (a word boundary; "ทั้งสองข้าง" is not in the table).
+Unchanged since S10, so not an S11 regression. Fix in S10b with the
+expert's text: run the banner lines through `keepTogether` and extend the
+line-break guard to them (report 045).
+
+## 83. Foot-check reminders on the Note 10 appeared all at once, hours late **(found at the S11-2 Note 10 checkpoint)** — OPEN, to investigate — S10b
+
+After 1.0.0+7 was installed (2026-11-27) the app was not opened until
+2026-12-01 23:32. At that start the tray held the reminders for 29 Nov,
+30 Nov and 1 Dec, all posted at 23:32:57, the moment the process started;
+the next one was scheduled for 2 Dec 16:22 (`inexactAllowWhileIdle`, window
++1 h). So the 1 Dec 16:22 reminder did not show at 16:22–17:22. The likely
+cause is Samsung's battery management holding an unused app's alarms (the
+app had not been opened for 4 days), but this was not proven: just before
+that start Claude had run `am force-stop` on the app (report 045), which
+removes alarms rather than delivering them, and the reminder plan never
+schedules a past time. Check in S10b: leave the app unopened past one
+reminder time and see whether it fires (`dumpsys alarm`,
+`dumpsys notification`); if Samsung holds it, decide whether the study
+procedure asks volunteers to open the app daily or to exempt it from
+battery optimisation (a phone setting, so the user's call).
+
+## 84. Android's auto-group header shows the reminder's camera icon over foot alerts **(found at the S11-2 Note 10 checkpoint)** — OPEN, minor — after study
+
+With 4 or more of the app's notifications in the tray, Android bundles
+them under its own summary (id 2147483647), whose small icon is the
+reminder's camera. Each foot alert inside still shows the footprints
+icon and "SmartInsole". Setting an explicit `groupKey` per channel (alerts
+vs reminders) would give foot alerts their own footprints header.
