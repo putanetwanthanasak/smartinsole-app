@@ -1966,9 +1966,11 @@ vs reminders) would give foot alerts their own footprints header.
 
 Foot-check finding result (opened from the Alerts list): the title
 "พบสิ่งที่ควรให้แพทย์ดู" wraps as "พบสิ่งที่ควรให้แพทย์ / ดู" on the
-emulator (1080 px, Thai, font scale 1.0, app text size "ใหญ่"). Fix in
-S10b: keep "แพทย์ดู" (or "ให้แพทย์ดู") together through `keepTogether`
-and add the title to the line-break guard.
+emulator (1080 px, Thai, font scale 1.0) at the app text size "ใหญ่"; at
+"ปกติ" it fits on one line, so it shows at the larger sizes (and on
+narrower phones). Fix in S10b: keep "แพทย์ดู" (or "ให้แพทย์ดู") together
+through `keepTogether` and add the title to the line-break guard at every
+text size.
 
 ## 86. A foot-check finding saved without photos still talks about photos **(found while recording the expert-review clips, 2026-12-02)** — OPEN — S10b
 
