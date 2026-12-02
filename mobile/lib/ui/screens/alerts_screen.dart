@@ -196,12 +196,18 @@ class _AlertCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final a = alert;
     final look = lookOf(a.kind);
-    final copy = copyOf(a);
+    // A finding mentions photos only if its check has some (BACKLOG 86).
+    final checkId = a.footCheckId;
+    final hasPhotos =
+        checkId != null &&
+        (ref.watch(footCheckByIdProvider(checkId)).value?.photos.isNotEmpty ??
+            false);
+    final copy = copyOf(a, findingHasPhotos: hasPhotos);
     final source = sourceLineOf(a);
     final unread = !a.isRead;
     return Semantics(
       button: true,
-      label: cardLabel(a),
+      label: cardLabel(a, findingHasPhotos: hasPhotos),
       excludeSemantics: true,
       onTap: () => _open(context, ref),
       child: Material(
