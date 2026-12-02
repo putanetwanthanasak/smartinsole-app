@@ -1,12 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../ble/foot_connector.dart';
+import '../../../ble/link_state.dart';
 import '../../../ble/packets.dart';
+import '../../../device/device_providers.dart';
 import '../../../device/insole_commands.dart';
+import '../../../settings/settings_providers.dart';
 import '../../motion.dart';
 import '../../theme/colors.dart';
 import '../../theme/typography.dart';
 import '../../widgets/confirm_sheet.dart';
+import '../connection/connection_providers.dart';
 import 'researcher_providers.dart';
 
 String _foot(FootSide s) => s == FootSide.left ? 'เท้าซ้าย' : 'เท้าขวา';
@@ -164,6 +169,101 @@ class _RefusedSheet extends StatelessWidget {
         'ทำไม่ได้ระหว่างเก็บข้อมูลวิจัย หรือเมื่อยังไม่ได้เชื่อมต่อแผ่นรองเท้า',
         style: AppText.secondary.copyWith(color: AppColors.ink),
       ),
+    );
+  }
+}
+
+enum _RepairPhase { confirm, started }
+
+/// "จับคู่ใหม่" for one foot (S10b, BACKLOG 80; the TARE sheet pattern,
+/// draft copy). Forgets the foot's board, finds one again, and shows the
+/// board it bound (calibration id and address) so the researcher checks
+/// it is the study's board; "ไม่ใช่แผ่นนี้" skips it and finds again.
+/// Turn every other insole of this foot off first. Not during a capture.
+class RepairSheet extends ConsumerStatefulWidget {
+  const RepairSheet({super.key, required this.side});
+
+  final FootSide side;
+
+  @override
+  ConsumerState<RepairSheet> createState() => _RepairSheetState();
+}
+
+class _RepairSheetState extends ConsumerState<RepairSheet> {
+  _RepairPhase _phase = _RepairPhase.confirm;
+
+  FootSide get side => widget.side;
+
+  Future<void> _repair({String? notThis}) async {
+    setState(() => _phase = _RepairPhase.started);
+    await ref.read(footFinderProvider(side)).repair(notThis: notThis);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_phase == _RepairPhase.confirm) {
+      return ConfirmSheet(
+        key: const ValueKey('repair-sheet'),
+        title: 'จับคู่แผ่นรองเท้า${_foot(side)}ใหม่',
+        text:
+            'แอปจะลืมแผ่นรองเท้า${_foot(side)}ที่จับคู่ไว้ '
+            'แล้วค้นหาแผ่นใหม่',
+        steps: const [
+          'ปิดแผ่นรองเท้าข้างเดียวกันแผ่นอื่นทั้งหมด',
+          'เปิดแผ่นรองเท้าของงานวิจัย แล้ววางไว้ใกล้โทรศัพท์',
+          'กด "จับคู่ใหม่" แล้วตรวจรหัสแผ่นที่พบ',
+        ],
+        warning: 'อย่าทำระหว่างเก็บข้อมูลวิจัย',
+        cancelLabel: 'ยกเลิก',
+        confirmLabel: 'จับคู่ใหม่',
+        onConfirm: _repair,
+      );
+    }
+    final finder = ref.watch(finderStateProvider(side)).value;
+    final link = ref.watch(linkStateProvider(side)).value;
+    final store = ref.watch(settingsStoreProvider);
+    final address = store.boundInsole(side);
+    final boardId = store.boundBoardId(side);
+    if (finder is FinderSearching || address == null) {
+      final ended = finder is FinderNotFound || finder is FinderWrongSide;
+      if (ended) {
+        return ConfirmSheet(
+          key: const ValueKey('repair-not-found'),
+          title: 'ไม่พบแผ่นรองเท้า${_foot(side)}',
+          text: 'ตรวจว่าแผ่นรองเท้าเปิดอยู่และอยู่ใกล้โทรศัพท์ แล้วลองอีกครั้ง',
+          cancelLabel: 'ปิด',
+          confirmLabel: 'ลองอีกครั้ง',
+          onConfirm: _repair,
+        );
+      }
+      return ConfirmSheet(
+        key: const ValueKey('repair-searching'),
+        title: 'กำลังค้นหาแผ่นรองเท้า${_foot(side)}…',
+        cancelLabel: 'ยกเลิก',
+        onCancel: () {
+          ref.read(footFinderProvider(side)).stop();
+          Navigator.pop(context);
+        },
+        child: Motion.reduced(context)
+            ? null
+            : const Center(
+                child: CircularProgressIndicator(color: AppColors.primary),
+              ),
+      );
+    }
+    final streaming = link is LinkStreaming && link.deviceId == address;
+    return ConfirmSheet(
+      key: const ValueKey('repair-found'),
+      title: 'จับคู่แผ่นรองเท้า${_foot(side)}แล้ว',
+      text:
+          'รหัสแผ่น ${boardId ?? 'ยังอ่านไม่ได้'}\n'
+          'ที่อยู่ $address\n'
+          '${streaming ? 'กำลังรับข้อมูล' : 'ยังไม่ได้รับข้อมูล'}',
+      warning: 'ตรวจว่ารหัสแผ่นตรงกับแผ่นรองเท้าของงานวิจัย',
+      cancelLabel: 'ไม่ใช่แผ่นนี้',
+      onCancel: () => _repair(notThis: address),
+      confirmLabel: 'ใช่ ใช้แผ่นนี้',
+      onConfirm: () => Navigator.pop(context),
     );
   }
 }

@@ -557,6 +557,31 @@ void main() {
       );
     });
 
+    test('a -TEST calibration: refused for SI-, allowed for TEST-', () {
+      expect(
+        precheckIssues(view(), hasCalibration: true, calibrationId: 'R-TEST'),
+        [
+          'test board (R-TEST): SI- captures need the study board; '
+              'TEST- captures are allowed',
+        ],
+      );
+      expect(
+        precheckIssues(
+          view(),
+          hasCalibration: true,
+          calibrationId: 'R-TEST',
+          rehearsal: true,
+        ),
+        isEmpty,
+      );
+      expect(
+        precheckIssues(view(), hasCalibration: true, calibrationId: 'SI-R-01'),
+        isEmpty,
+      );
+      // The simulator's test vectors' id ("TEST-N6") is not a test board.
+      expect(isTestBoard('TEST-N6'), isFalse);
+    });
+
     test('blocks a stale foot, a wrong FSR count, no calibration', () {
       expect(
         precheckIssues(view(c: FootConnection.stale), hasCalibration: true),

@@ -2,12 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../ble/link_state.dart';
 import '../../ble/packets.dart';
 import '../../capture/capture_providers.dart';
 import '../../device/device_providers.dart';
 import '../../device/insole_commands.dart';
 import '../../gait/gait_providers.dart';
 import '../../gait/preprocess.dart';
+import '../../settings/settings_providers.dart';
 import '../routes.dart';
 import '../theme/colors.dart';
 import '../theme/dimens.dart';
@@ -40,6 +42,7 @@ class ResearcherScreen extends StatelessWidget {
       ),
       _CaptureCard(),
       _DeviceCard(),
+      _BoardsCard(),
       _BaselineCard(),
       _DeviceInfoCard(),
       _DiagnosticsCard(),
@@ -297,6 +300,66 @@ class _DeviceCard extends ConsumerWidget {
               ? () => showConfirmSheet<void>(context, const RebootSheet())
               : null,
         ),
+      ],
+    );
+  }
+}
+
+/// "แผ่นรองเท้าที่จับคู่ไว้" (S10b, BACKLOG 80; draft): each foot's bound
+/// board, its calibration id and address, whether it streams now, and
+/// "จับคู่ใหม่" ([RepairSheet]). Not during a capture; not with the mock.
+class _BoardsCard extends ConsumerWidget {
+  const _BoardsCard();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final mock = ref.watch(mockInsolesProvider) != null;
+    final capturing = ref.watch(activeCaptureProvider) != null;
+    final store = ref.watch(settingsStoreProvider);
+    String foot(FootSide s) => s == FootSide.left ? 'เท้าซ้าย' : 'เท้าขวา';
+    return _TitledCard(
+      key: const ValueKey('researcher-boards'),
+      title: 'แผ่นรองเท้าที่จับคู่ไว้',
+      footer:
+          'แอปเชื่อมต่อเฉพาะแผ่นที่จับคู่ไว้ '
+          'เปลี่ยนแผ่นได้ด้วย "จับคู่ใหม่" เท่านั้น',
+      children: [
+        for (final side in FootSide.values) ...[
+          _rowDivider,
+          Builder(
+            builder: (context) {
+              final link = ref.watch(linkStateProvider(side)).value;
+              final address = store.boundInsole(side);
+              final id = store.boundBoardId(side);
+              final live =
+                  link is LinkStreaming &&
+                  address != null &&
+                  link.deviceId == address;
+              final value = mock
+                  ? 'ข้อมูลจำลอง'
+                  : address == null
+                  ? 'ยังไม่ได้จับคู่'
+                  : '${id ?? 'รหัสแผ่นยังไม่ทราบ'} · $address'
+                        '${live ? ' · กำลังรับข้อมูล' : ' · ไม่ได้เชื่อมต่อ'}'
+                        '${store.insolePaused(side) ? ' · ผู้ใช้ยกเลิกการเชื่อมต่อ' : ''}';
+              final enabled = !mock && !capturing;
+              return ListRow(
+                key: ValueKey('researcher-board-${side.name}'),
+                icon: LucideIcons.link,
+                title: 'จับคู่${foot(side)}ใหม่',
+                value: value,
+                tone: enabled ? RowTone.normal : RowTone.locked,
+                enabled: enabled,
+                onTap: enabled
+                    ? () => showConfirmSheet<void>(
+                        context,
+                        RepairSheet(side: side),
+                      )
+                    : null,
+              );
+            },
+          ),
+        ],
       ],
     );
   }

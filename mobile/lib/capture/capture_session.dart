@@ -79,14 +79,23 @@ List<String> missingForStudy(SubjectInfo subject, double? roomTempC) =>
         if (roomTempC == null) 'room temperature',
       ];
 
+/// A bench test board: its calibration `device_id` ends in "-TEST".
+bool isTestBoard(String? calibrationId) =>
+    calibrationId != null && calibrationId.toUpperCase().endsWith('-TEST');
+
 /// Why a foot can't start a session (pre-check). Empty = ready.
 /// [rehearsal]: a `TEST-` code (false until a code is entered: the study
 /// rule applies). A board with no battery (USB power, `battery_pct` 255)
 /// is refused for `SI-` and allowed for `TEST-` (S10b).
+///
+/// A calibration `device_id` ending in "-TEST" (a bench test board,
+/// FW-1) is refused for `SI-` too (S10b decision 5b): study data never
+/// comes from a test board.
 List<String> precheckIssues(
   FootView v, {
   required bool hasCalibration,
   bool rehearsal = false,
+  String? calibrationId,
 }) => [
   if (!v.usable) 'not streaming',
   if (v.usable && (v.kpa?.length ?? 0) != modelFsrCount)
@@ -101,6 +110,9 @@ List<String> precheckIssues(
     'battery ${v.batteryPct} % < ${CaptureTimings.minBatteryPct} %',
   if (v.firmware == null) 'firmware unknown',
   if (!hasCalibration) 'no calibration read',
+  if (!rehearsal && isTestBoard(calibrationId))
+    'test board ($calibrationId): SI- captures need the study board; '
+        'TEST- captures are allowed',
 ];
 
 enum CapturePhase {
@@ -462,6 +474,9 @@ class CaptureSession extends ChangeNotifier {
       for (final side in FootSide.values)
         side: {
           'calibration': calibrationJson(deps.sources[side]!.calibration),
+          // The board's BLE address (S10b, BACKLOG 80); its identity is the
+          // calibration's deviceId above.
+          'address': deps.sources[side]!.state.deviceId,
           'firmware': snap.of(side).firmware,
           'batteryStartPct': snap.of(side).batteryPct,
           // 255 above is "no battery"; said plainly (S10b).

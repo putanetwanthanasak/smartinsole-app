@@ -20,8 +20,9 @@ abstract interface class FootConnector {
   /// "เชื่อมต่อใหม่": drops the link and finds again.
   Future<void> reconnect();
 
-  /// "ยกเลิกการเชื่อมต่อ": stops streaming and forgets the insole, so the
-  /// app no longer reconnects it at start.
+  /// "ยกเลิกการเชื่อมต่อ": stops streaming, and the app no longer
+  /// reconnects it at start. Over BLE the board stays bound to this foot
+  /// (S10b, BACKLOG 80); only Researcher's re-pair changes it.
   Future<void> disconnect();
 }
 

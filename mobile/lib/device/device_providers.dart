@@ -56,6 +56,10 @@ final footFinderProvider = Provider.family<FootFinder, FootSide>((ref, side) {
     now: ref.watch(clockProvider),
     recall: () => store.boundInsole(side),
     remember: (id) => store.setBoundInsole(side, id),
+    recallBoard: () => store.boundBoardId(side),
+    rememberBoard: (id) => store.setBoundBoardId(side, id),
+    paused: () => store.insolePaused(side),
+    setPaused: (p) => store.setInsolePaused(side, p),
   );
   ref.onDispose(finder.dispose);
   return finder;

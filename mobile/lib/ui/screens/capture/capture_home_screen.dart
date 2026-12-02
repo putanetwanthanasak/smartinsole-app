@@ -208,6 +208,7 @@ class _CaptureHomeScreenState extends ConsumerState<CaptureHomeScreen> {
                 snap.of(side),
                 hasCalibration: sources[side]!.calibration != null,
                 rehearsal: _subject?.rehearsal ?? false,
+                calibrationId: sources[side]!.calibration?.deviceId,
               ),
     };
     final precheckOk = issues.values.every((i) => i.isEmpty);
