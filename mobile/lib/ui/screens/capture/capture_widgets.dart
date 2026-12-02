@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 
+import '../../../ble/ble_protocol.dart';
 import '../../../ble/packets.dart';
 import '../../../capture/capture_protocol.dart';
 import '../../../device/display_snapshot.dart';
@@ -211,7 +212,8 @@ class FootLinkRow extends StatelessWidget {
     final side = view.side == FootSide.left ? 'Left' : 'Right';
     final detail = [
       view.connection.name,
-      if (view.batteryPct != null) 'battery ${view.batteryPct} %',
+      if (view.batteryPct case final b?)
+        isExternalPower(b) ? 'USB power (no battery)' : 'battery $b %',
       if (view.firmware != null) 'fw ${view.firmware}',
     ].join(' · ');
     return Container(

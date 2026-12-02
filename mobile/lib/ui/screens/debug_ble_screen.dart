@@ -509,7 +509,7 @@ class _FootCard extends StatelessWidget {
               status == null
                   ? '—'
                   : 'side ${status.footSide.name} · fw ${status.fwMajor}.'
-                        '${status.fwMinor} · ${status.batteryPct} % '
+                        '${status.fwMinor} · ${batteryText(status.batteryPct)} '
                         '(${status.batteryMv} mV) · ${status.state.name} · '
                         'error ${status.errorCode}',
             ),

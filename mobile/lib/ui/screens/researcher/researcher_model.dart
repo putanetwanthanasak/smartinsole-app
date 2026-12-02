@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:intl/intl.dart';
 
+import '../../../ble/ble_protocol.dart';
 import '../../../ble/link_state.dart';
 import '../../../ble/packets.dart';
 import '../../../capture/capture_protocol.dart';
@@ -42,12 +43,15 @@ List<ReadinessCheck> readinessChecks(
   const min = CaptureTimings.minBatteryPct;
   String pct(FootSide s) {
     final b = view(s).usable ? view(s).batteryPct : null;
-    return '${_side(s)} ${b == null ? '—' : '$b%'}';
+    return '${_side(s)} ${b == null ? '—' : batteryText(b)}';
   }
 
+  // USB power (255, no battery) shows "USB" and passes here: the card
+  // gates TEST- rehearsals too. The capture pre-check refuses it for SI-
+  // (S10b).
   bool batteryOk(FootSide s) {
     final b = view(s).batteryPct;
-    return view(s).usable && b != null && b >= min;
+    return view(s).usable && b != null && (isExternalPower(b) || b >= min);
   }
 
   final battery = ReadinessCheck(

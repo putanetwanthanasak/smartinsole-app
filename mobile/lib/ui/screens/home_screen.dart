@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../ble/ble_protocol.dart';
 import '../../footcheck/footcheck_providers.dart';
 
 import '../../ble/packets.dart';
@@ -188,7 +189,7 @@ class _FootChip extends ConsumerWidget {
           const SizedBox(width: Dimens.textGap),
           Flexible(
             child: Text(
-              'แบต $battery%',
+              'แบต ${batteryText(battery)}',
               style: AppText.secondary.copyWith(
                 color: StatusColors.careful.text,
               ),
@@ -197,7 +198,11 @@ class _FootChip extends ConsumerWidget {
         ],
       );
     } else {
-      second = Text('แบต $battery%', style: AppText.secondary);
+      // A board on USB power has no battery: "USB", never "255%" (S10b).
+      second = Text(
+        isExternalPower(battery) ? 'USB' : 'แบต ${batteryText(battery)}',
+        style: AppText.secondary,
+      );
     }
 
     return Material(

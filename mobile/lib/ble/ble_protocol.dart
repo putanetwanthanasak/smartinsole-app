@@ -128,7 +128,20 @@ abstract final class TempLayout {
 
 abstract final class StatusLayout {
   static const packetBytes = 8;
+
+  /// `battery_pct` of a board with no battery, on external (USB) power;
+  /// it sends `battery_mv` 0 (DATA-CONTRACT §3.3, v1.6 addendum 2).
+  static const externalPowerPct = 255;
 }
+
+/// True when [batteryPct] means "no battery, USB power" (not a level).
+bool isExternalPower(int? batteryPct) =>
+    batteryPct == StatusLayout.externalPowerPct;
+
+/// A battery level as shown anywhere in the app: "92%", or "USB" for a
+/// board on external power (never "255%").
+String batteryText(int batteryPct) =>
+    isExternalPower(batteryPct) ? 'USB' : '$batteryPct%';
 
 abstract final class Scaling {
   static const accelLsbPerG = 4096.0;

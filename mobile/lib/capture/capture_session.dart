@@ -80,13 +80,24 @@ List<String> missingForStudy(SubjectInfo subject, double? roomTempC) =>
       ];
 
 /// Why a foot can't start a session (pre-check). Empty = ready.
-List<String> precheckIssues(FootView v, {required bool hasCalibration}) => [
+/// [rehearsal]: a `TEST-` code (false until a code is entered: the study
+/// rule applies). A board with no battery (USB power, `battery_pct` 255)
+/// is refused for `SI-` and allowed for `TEST-` (S10b).
+List<String> precheckIssues(
+  FootView v, {
+  required bool hasCalibration,
+  bool rehearsal = false,
+}) => [
   if (!v.usable) 'not streaming',
   if (v.usable && (v.kpa?.length ?? 0) != modelFsrCount)
     '${v.kpa?.length ?? 0} FSR channels, need $modelFsrCount',
   if (v.batteryPct == null)
     'battery unknown'
-  else if (v.batteryPct! < CaptureTimings.minBatteryPct)
+  else if (isExternalPower(v.batteryPct)) ...[
+    if (!rehearsal)
+      'no battery (USB power): SI- captures need the insole on its '
+          'battery; TEST- captures are allowed',
+  ] else if (v.batteryPct! < CaptureTimings.minBatteryPct)
     'battery ${v.batteryPct} % < ${CaptureTimings.minBatteryPct} %',
   if (v.firmware == null) 'firmware unknown',
   if (!hasCalibration) 'no calibration read',
@@ -453,6 +464,8 @@ class CaptureSession extends ChangeNotifier {
           'calibration': calibrationJson(deps.sources[side]!.calibration),
           'firmware': snap.of(side).firmware,
           'batteryStartPct': snap.of(side).batteryPct,
+          // 255 above is "no battery"; said plainly (S10b).
+          'externalPowerStart': isExternalPower(snap.of(side).batteryPct),
         },
     };
     _recorder = TrialRecorder(
@@ -693,6 +706,8 @@ class CaptureSession extends ChangeNotifier {
           sideCode(side): {
             ..._feetAtStart![side]!,
             if (final_) 'batteryEndPct': snap.of(side).batteryPct,
+            if (final_)
+              'externalPowerEnd': isExternalPower(snap.of(side).batteryPct),
             ...r.feet[side]!.toJson(),
           },
       },
