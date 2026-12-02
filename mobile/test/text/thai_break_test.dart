@@ -7,6 +7,8 @@ import 'package:smartinsole/config/foot_layout.dart';
 import 'package:smartinsole/rules/alert_code.dart';
 import 'package:smartinsole/rules/alert_copy.dart';
 import 'package:smartinsole/text/thai_break.dart';
+import 'package:smartinsole/ui/screens/foot_check/foot_check_copy.dart';
+import 'package:smartinsole/ui/screens/my_feet/my_feet_copy.dart';
 import 'package:smartinsole/ui/theme/typography.dart';
 
 /// `keepTogether` (S10, BACKLOG 46/60/69) and where joiners may go.
@@ -260,7 +262,7 @@ void main() {
     for (final t in [
       'ยังไม่ได้รับข้อมูล',
       'ยังไม่ได้รับข้อมูล${keepTogether('เท้าซ้าย')}',
-      'แรงกดกระจายดีทั้งสองข้าง',
+      safePressureBanner.title,
       'เทียบความอุ่นไม่ได้',
       'สองข้างอุ่นใกล้เคียงกัน',
       // The Temperature banner as my_feet_copy builds it, every site.
@@ -275,6 +277,22 @@ void main() {
         lineWidths: bannerWidths,
       );
     }
+
+    // S10b: the Safe banner's line (BACKLOG 82) and the foot-check
+    // finding title (BACKLOG 85).
+    check(
+      safePressureBanner.line,
+      AppText.secondary,
+      'My feet Safe line',
+      lineWidths: bannerWidths,
+    );
+    check(FootCheckCopy.foundTitle, AppText.pageTitle, 'finding', title: true);
+    check(
+      FootCheckCopy.foundTitle,
+      AppText.bodyStrong,
+      'finding list',
+      title: true,
+    );
 
     for (final code in AlertCode.values) {
       for (final side in FootSide.values) {
