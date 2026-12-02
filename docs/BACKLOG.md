@@ -1576,8 +1576,8 @@ page) in S9-1 (report 039).
 **S11 (DATA-CONTRACT v1.7, 2026-11-25):** each foot has 6 zones again, so
 an even load is 16.7 % per zone and 40 % has the meaning it was set with.
 The test is now "an even load over 6 zones". SR still records the
-top-zone share (SR checklist item 8): 40 % is provisional for real
-Velostat sensors. The S8D-1 text below is the history.
+top-zone share (SR checklist item 8): 40 % is provisional for the real
+thin-film FSRs. The S8D-1 text below is the history.
 
 `LOAD_CONCENTRATION` keeps `asymmetry.concentrationPct` 40 % (user decision
 2026-10-29: not changed silently). Over 8 zones an even load is 12.5 % per

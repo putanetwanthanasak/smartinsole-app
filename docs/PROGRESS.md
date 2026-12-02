@@ -206,7 +206,7 @@ is its report in `docs/reports/` (019 onward). In short:
 | S9 | Step merge, Model A preprocessing, foot alert notifications, one baseline function, release APK, Note 10 checkpoint | 039, 040 |
 | S10 | Wrap-up before SR: one sound per cause, app name and icons, large-text and Thai line-break fixes, BACKLOG sort, SR checklist | 041 |
 | SR-1, FW-1 | The real right board checked from the laptop (self-test sketch, no BLE); our firmware for the real boards (`firmware/insole/`, waits for the pin map) | 042, 043 |
-| S11 | 6 sites per foot (DATA-CONTRACT v1.7: v1.6 sites 0–5, a Velostat sensor and an NTC at each; the insoles keep 8 pads): data path, firmware, tools, Appendix C with a drift test; UI at 6 sites, release 1.0.0+7 | 044, 045 |
+| S11 | 6 sites per foot (DATA-CONTRACT v1.7: v1.6 sites 0–5, a pressure sensor (thin-film FSR since 2026-12-02) and an NTC at each; the insoles keep 8 pads): data path, firmware, tools, Appendix C with a drift test; UI at 6 sites, release 1.0.0+7 | 044, 045 |
 
 **Where it stands (2026-11-27):** every screen is built and runs with
 both simulator boards at 6 + 6 (S11). Before the study: S10b (the medical

@@ -8,7 +8,7 @@
 
 ### What changed in S11 (2026-11-27): 6 sites per foot
 
-DATA-CONTRACT v1.7 reads 6 sites per foot: v1.6's indexes 0–5 with their meaning, a Velostat pressure sensor and an NTC at each (user decision 2026-11-25). v1.6's medial arch (6) and lateral heel (7) are retired: their pads stay in the insole, unread. The S8D-2 layout stays, at 6 sites:
+DATA-CONTRACT v1.7 reads 6 sites per foot: v1.6's indexes 0–5 with their meaning, a thin-film FSR (a generic FSR 402-style part, user 2026-12-02) and an NTC at each (user decision 2026-11-25). v1.6's medial arch (6) and lateral heel (7) are retired: their pads stay in the insole, unread. The S8D-2 layout stays, at 6 sites:
 
 - §5 geometry has 6 sites. The retired ids keep only their names, so that alerts a v1.6 build stored still read in Thai (no raw id, no dot on any map).
 - Pressure dots are back to the boards' 8 / 11 / 14, no data and not recorded 10, trigger ring + 7 (§1, §7.3; user decision 2026-11-25). Temperature sites stay at radius 8, ring 12 (§1): a ring of 14 next to a dot of 10 would overlap at MTH2–3.
@@ -706,7 +706,7 @@ Also: a real system notification, compare with the newest earlier photo, several
 
 ### Decisions (user, 2026-11-25, S11)
 
-33. DATA-CONTRACT v1.7: 6 sites per foot, v1.6's indexes 0–5 with their names (§5), a Velostat pressure sensor and an NTC at each. Medial arch and lateral heel are retired: names only, for v1.6 data (§5).
+33. DATA-CONTRACT v1.7: 6 sites per foot, v1.6's indexes 0–5 with their names (§5), a pressure sensor and an NTC at each (a thin-film FSR since 2026-12-02; Velostat when this was decided). Medial arch and lateral heel are retired: names only, for v1.6 data (§5).
 34. Pressure dots back to 8 / 11 / 14, no data and not recorded 10, trigger ring + 7 (§1, §7.3), replacing decision 26. Temperature sites 10 / ring 14 only if they don't overlap; they would, so they stay 8 / 12 (§1).
 35. A stored v1.6 alert at the retired lateral heel loses the heel-walking gait note (2026-11-27: stored alerts are test data, cleared before the study).
 36. (2026-12-02, after the S11-2 checkpoint; built in S10b) Pressure dots 7 / 10 / 12, trigger ring + 5, every ring drawn beneath all dots, replacing decision 34's 8 / 11 / 14 (§1 has the measured overlaps; the no-data and row-dot sizes follow in S10b).

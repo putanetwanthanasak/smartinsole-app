@@ -12,7 +12,7 @@ this interface end to end and are verified working against real hardware: an
 ESP32 BLE simulator (NimBLE-Arduino 2.x, advertises as `SMARTINSOLE-L`) and a
 standalone Web Bluetooth test page. Neither is checked into this repo.
 
-**v1.7 (2026-11-25, S11): 6 sites per foot, a Velostat pressure sensor
+**v1.7 (2026-11-25, S11): 6 sites per foot, a thin-film FSR (a generic FSR 402-style part)
 and an NTC at each.** The wire sections below are updated to
 DATA-CONTRACT v1.7 (§3.1, §3.2, §5.1, Appendix C): 24-byte samples and
 200-byte sensor packets at N = 6, a temperature v2 packet of

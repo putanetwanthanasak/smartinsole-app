@@ -30,7 +30,7 @@ abstract final class BleOpcode {
 }
 
 abstract final class SensorLayout {
-  /// FSR (Velostat) channels on the study insole (DATA-CONTRACT v1.7 §3.1,
+  /// FSR (thin-film FSR, FSR 402-style) channels on the study insole (DATA-CONTRACT v1.7 §3.1,
   /// one per site of `shared/sensor_layout.json`; v1.6 had 8). The parser
   /// reads any N from the calibration blob; the connect sequence refuses an
   /// insole whose N is not this (`calibrationFsrCount`), so no zone is ever

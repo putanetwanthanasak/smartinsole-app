@@ -33,9 +33,10 @@ team (Appendix B) or the contract owner.
 
 **v1.7 (2026-11-25, S11) is defined in this repo, not by the contract
 owner.** Each foot has 6 sites, the v1.6 indexes 0–5 with their v1.6
-meaning: a Velostat pressure sensor ("FSR" in this document) and an NTC
+meaning: a round thin-film pressure sensor (a generic FSR 402-style
+part, user 2026-12-02; "FSR" in this document) and an NTC
 next to it at each site (user decision 2026-11-25). The insoles keep 8
-Velostat pads physically; the firmware reads only sites 0–5. The v1.6
+pressure sensors physically; the firmware reads only sites 0–5. The v1.6
 medial arch (6) and lateral heel (7) are no longer read. Sensor packets are
 200 bytes (N = 6), the temperature v2 packet is `8 + 3 × count` bytes with
 count 6 (26 bytes), the calibration JSON lists exactly 6 channels and
@@ -185,7 +186,7 @@ its own lateral edge and heel). The machine-readable copy is
 Indexes 0–5 have meant the same since v1.5, so every file and stored alert
 keeps its channel numbers and ids. **Retired in v1.7:** v1.6 also had
 6 = medial arch (`medialArch`, "อุ้งเท้า", 59, 126) and 7 = lateral heel
-(`lateralHeel`, "ส้นเท้าด้านนอก", 22, 82). Their Velostat pads are still in
+(`lateralHeel`, "ส้นเท้าด้านนอก", 22, 82). Their pressure sensors are still in
 the insole but are not read and have no NTC. The ids stay reserved: data
 recorded in v1.6 may name them, and the app shows those old records with
 these names (no new data uses them).
@@ -806,7 +807,7 @@ users/{uid}
 - [ ] ทีมฮาร์ดแวร์ยืนยันว่าเขียน calibration ลง NVS และเปิดให้อ่านผ่าน BLE ได้
 - [ ] วางแผนขั้นตอน bench calibration ซ้าย-ขวาแล้ว (ข้อ 8.2)
 - [ ] ทีม AI ยืนยันว่า Model A ส่งออก embedding 32 มิติได้
-- [ ] Hardware team confirms the 6 sites (Velostat + NTC each) and channel order of §3.1 (v1.7), with sites 0–5 on mux channels that are not bridged
+- [ ] Hardware team confirms the 6 sites (thin-film FSR + NTC each) and channel order of §3.1 (v1.7), with sites 0–5 on mux channels that are not bridged
 - [ ] Hardware team confirms the 26-byte temperature v2 packet (§3.2) and a 6-channel calibration JSON (§5.1); see Appendix C
 - [ ] ตกลงว่าใครเป็นผู้ดูแลเอกสารนี้เมื่อมีการเปลี่ยนแปลง
 
@@ -820,9 +821,9 @@ v1.6 addendum 2, little-endian byte order.
 1. **Sites.** 6 per foot, the same order on both feet (§3.1):
    0 hallux, 1 MTH1, 2 MTH2–3, 3 MTH5, 4 lateral midfoot, 5 heel centre.
    Indexes 0–5 mean what they meant in v1.5 and v1.6. Each site has one
-   Velostat pressure sensor ("FSR" in this document) and one NTC next to
+   round thin-film FSR (a generic FSR 402-style part, user 2026-12-02) and one NTC next to
    it: NTC i sits next to FSR i.
-   - **The insoles keep their 8 Velostat pads.** The firmware reads only
+   - **The insoles keep their 8 pressure sensors.** The firmware reads only
      the pads at sites 0–5. The pads at v1.6's sites 6 (medial arch) and
      7 (lateral heel) stay in the insole, unread, and are never sent.
    - **Mux channels.** Each site needs its own mux channel. On the right
@@ -971,4 +972,4 @@ The same, spaced out for reading:
 | 1.6 addendum | 2026-11-02 | S10 (this repo) | `alerts.quietNotifyMin` (2): a foot alert notification within this many minutes of the last one that sounded for the same foot is posted silently (app notification behaviour only, no alert rule changes; BACKLOG 76, DESIGN-SPEC §11.9). Additive: the file's `"version"` stays 1. Not yet sent back to the contract owner. |
 | 1.6 addendum | 2026-11-09 | SR-1 (this repo) | Appendix C item 4: the calibration JSON is sent compact (no spaces or newlines), at most 512 bytes (the GATT value limit; the Appendix C example is 594 bytes as printed, 478 compact). Found while preparing the first real-board check (report 042). For the hardware team. |
 | 1.6 addendum 2 | 2026-11-09 | FW-1 plan (this repo, user decisions) | §3.1 / §5.1: `fsr` and `offset_adc` are the divider voltage in 12-bit counts of 3.3 V (`mV × 4095 / 3300`), not the raw ADC code; the ESP32-C3 tops out at 2.5 V and sets flags bit0 there. §3.3: `battery_pct` 255 with `battery_mv` 0 = no battery (external power). §5.2: one IMU axis frame for both insoles (x toes, y left, z up), mapped per foot in firmware. |
-| 1.7 | 2026-11-25 | S11 (this repo, user decision) | 6 sites per foot, the v1.6 indexes 0–5 with their meaning; a Velostat pressure sensor and an NTC at each site, NTC i next to FSR i; the insoles keep 8 pads, sites 6 (medial arch) and 7 (lateral heel) are no longer read and stay only as names for v1.6 data (§1, §3.1, `shared/sensor_layout.json` version 2). Sensor sample 24 bytes, packet 200 bytes at N = 6 (§2.2, §2.3, §3.1); temperature v2 generalized to `8 + 3 × count` bytes, count 6 = 26 bytes, checked length (12-byte v1 hint first), count, then quality (§3.2); the calibration JSON lists exactly 6 channels (§5.1); Model A input `[1, 100, 24]`, `model_input.json` version 3 (§7.1); Model B features over 6 sites (§7.3); load concentration over 6 zones, 40 % as set for 6 sensors (§8.2); heel = heel centre (§8.3.1, S8A addendum). Appendix C rewritten for the hardware team (8 pads stay, 6 read, avoid bridged mux pairs). Defined in this repo; not yet confirmed by the hardware team or the contract owner. |
+| 1.7 | 2026-11-25 | S11 (this repo, user decision) | 6 sites per foot, the v1.6 indexes 0–5 with their meaning; a pressure sensor (then called Velostat; a thin-film FSR since 2026-12-02) and an NTC at each site, NTC i next to FSR i; the insoles keep 8 pads, sites 6 (medial arch) and 7 (lateral heel) are no longer read and stay only as names for v1.6 data (§1, §3.1, `shared/sensor_layout.json` version 2). Sensor sample 24 bytes, packet 200 bytes at N = 6 (§2.2, §2.3, §3.1); temperature v2 generalized to `8 + 3 × count` bytes, count 6 = 26 bytes, checked length (12-byte v1 hint first), count, then quality (§3.2); the calibration JSON lists exactly 6 channels (§5.1); Model A input `[1, 100, 24]`, `model_input.json` version 3 (§7.1); Model B features over 6 sites (§7.3); load concentration over 6 zones, 40 % as set for 6 sensors (§8.2); heel = heel centre (§8.3.1, S8A addendum). Appendix C rewritten for the hardware team (8 pads stay, 6 read, avoid bridged mux pairs). Defined in this repo; not yet confirmed by the hardware team or the contract owner. |

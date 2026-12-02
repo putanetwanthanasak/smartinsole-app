@@ -17,7 +17,7 @@
 #endif
 static_assert(FOOT_SIDE == 0 || FOOT_SIDE == 1, "FOOT_SIDE must be 0 or 1");
 
-// The insole keeps its 8 Velostat pads; the firmware reads sites 0-5 only
+// The insole keeps its 8 pressure sensors; the firmware reads sites 0-5 only
 // (DATA-CONTRACT v1.7, user decision 2026-11-25). The pads at v1.6's
 // sites 6 (medial arch) and 7 (lateral heel) stay in the insole, unread.
 #ifndef FSR_COUNT
