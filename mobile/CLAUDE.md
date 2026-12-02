@@ -371,6 +371,18 @@ site name or strand a short last word. `lib/text/thai_break.dart`
 - TARE and REBOOT go only through `InsoleCommands`, which refuses them
   while a research capture session is open (BACKLOG 21).
 
+- **Board binding (S10b, BACKLOG 80):** `FootFinder` keeps each foot on
+  one board: the address (`SettingsStore.boundInsole`) and calibration
+  `device_id` (`boundBoardId`) remembered at pairing. A bound foot tries
+  only its address; `BleDataSource.boardCheck` refuses a board whose
+  calibration id differs (`ProblemKind.otherBoard`, before START). An
+  address-only binding records its id at the next stream. The patient's
+  disconnect sets `insolePaused` (no reconnect at start, binding kept);
+  only Researcher's re-pair (`FootFinder.repair`) clears a binding.
+- **Battery 255** = no battery, USB power: show it with `batteryText`
+  ("USB"), test it with `isExternalPower` (`ble_protocol.dart`); never
+  print `batteryPct` directly.
+
 ## Theme rules
 
 - Colours, type, spacing and radii come only from `lib/ui/theme/`. Never write

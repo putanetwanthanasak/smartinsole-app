@@ -50,6 +50,19 @@ Built in S4C (`docs/reports/027-flutter-capture.md`). Code:
    Home) → **เชื่อมต่อแผ่นรองเท้า** → **เชื่อมต่อเท้าซ้าย**, then
    **เชื่อมต่อเท้าขวา**. Each card turns green ("เชื่อมต่อแล้ว"). An
    insole connected before is reconnected on its own at app start.
+   **Board binding (S10b, BACKLOG 80):** each foot is bound to one board
+   (BLE address + calibration `device_id`) at its first pairing, and the
+   app connects only that board from then on; another board of the same
+   foot is never tried, and a board at the bound address with another
+   calibration id is refused before it streams. Check the bound boards on
+   Researcher › **แผ่นรองเท้าที่จับคู่ไว้** (and on Diagnostics, line
+   "bound"): the ids must be the study boards'. To change a foot's board
+   (a wrong board bound, or the old one is retired): switch every other
+   insole of that foot off, then Researcher › **จับคู่เท้าซ้าย/ขวาใหม่**
+   → **จับคู่ใหม่**, check the id it shows, and press **ใช่ ใช้แผ่นนี้**
+   or **ไม่ใช่แผ่นนี้** (skips that board and searches again). The
+   patient's **ยกเลิกการเชื่อมต่อ** only stops the reconnect at app
+   start; the binding stays.
 4. Settings → under **สำหรับผู้วิจัย**, press and hold **ส่วนผู้วิจัย**
    for 2 seconds. Researcher opens (S8B). Under **เก็บข้อมูลวิจัย**, all
    three checks must be green: both connected, battery ≥ 80 % on both,
@@ -57,6 +70,11 @@ Built in S4C (`docs/reports/027-flutter-capture.md`). Code:
    "(กำลังวัด)" for the first 10 s). Then **เริ่มเก็บข้อมูลวิจัย** opens
    Research capture, unchanged. Under **1 · Pre-check**, both feet must
    be green: streaming, battery ≥ 80 %, firmware and calibration read.
+   For an `SI-` code the pre-check also refuses a board with no battery
+   (USB power, `battery_pct` 255, shown as "USB") and a board whose
+   calibration id ends in `-TEST`; `TEST-` rehearsals accept both
+   (S10b). The readiness card shows "USB" and lets it pass, so the
+   rehearsal can start.
    (**ส่งออกไฟล์** opens the same screen even when a check fails, for
    exports, resume and the test-data clear.)
 5. **Record the app version and build** in the participant's session log:
@@ -171,8 +189,8 @@ quiet-standing baselines. Clear them once,
 before 2026-11-12, the study start (SR checklist):
 
 1. Disconnect both insoles first (Settings → **เชื่อมต่อแผ่นรองเท้า** →
-   **ยกเลิกการเชื่อมต่อ** on each foot; this also forgets them, so they
-   are not reconnected at the restart). While an insole is connected the app keeps
+   **ยกเลิกการเชื่อมต่อ** on each foot; they are then not reconnected at
+   the restart, and stay bound to their feet, S10b). While an insole is connected the app keeps
    writing temperature readings, so a reading can land between the clear
    and the restart (seen in S6B: one row).
 2. Settings → hold **ส่วนผู้วิจัย** 2 s → **ส่งออกไฟล์** → Research
@@ -262,7 +280,7 @@ line per check; `PASS` at the end means no FAIL.
 |---|---|
 | `session.json` | Code, coded subject data, room temperature, trial order and seed, pain side, timings, calibration summary (resting kPa per channel; starting temperature per site = each foot's first normal-quality reading of that site in the calibration trial, so the two feet's values may come from readings up to 30 s apart; starting ΔT per site = left − right of those, null unless both feet have one), every attempt, exports |
 | `<code>_<nn>_<label>_a<k>.csv` | One row per sample per foot: unix time, device time, side, connection session, seq, sample index, missing packets, flags, `valid`, raw ADC ×8, kPa ×8, accel g ×3, gyro °/s ×3, and on the first row after each temperature reading its time, °C ×8 and quality ×8 (`temp0_c..temp7_c`, `temp0_q..temp7_q`; site i = FSR i) |
-| `<code>_<nn>_<label>_a<k>.json` | Sidecar: gait and model index, pain side / rotation, planned and actual duration, end reason, valid / invalid reason, marked segments, gaps, per foot calibration table, firmware, battery, counts, temperature readings, app version |
+| `<code>_<nn>_<label>_a<k>.json` | Sidecar: gait and model index, pain side / rotation, planned and actual duration, end reason, valid / invalid reason, marked segments, gaps, per foot calibration table (its `deviceId` is the board's identity), board BLE `address`, firmware, battery (`batteryStartPct`/`batteryEndPct`, 255 = no battery) and `externalPowerStart`/`externalPowerEnd` (S10b), counts, temperature readings, app version |
 | `alerts.csv` | Export only: the alerts raised while the session screen was open, oldest first (header only if none). `at_ms` (unix ms), `code`, `level` (1–5), `patient_status` (what Home showed), `side`, `zone` (since S8D also a `TEMP_DELTA`'s site), `site` (only alerts stored before S8D: forefoot / heel), `temp_sites` (a `TEMP_DELTA`'s qualifying sites, `zone:deltaC:unixMs;…`), `measured_value`, `threshold`, `gait_class`, `gait_confidence`, `read_at_ms`, `details` (JSON) |
 | `manifest.json` | Size and SHA-256 of every file (from the export) |
 

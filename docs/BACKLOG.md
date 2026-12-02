@@ -1884,7 +1884,7 @@ Correct:
 - temperature v2 is 32 bytes / count 8;
 - status changes are notified.
 
-## 80. On first connect the app binds the first matching insole it sees **(found in SR-1, report 042)** — OPEN, decision needed before the study
+## 80. On first connect the app binds the first matching insole it sees **(found in SR-1, report 042)** — CLOSED in S10b (report 046)
 
 `FootFinder.find` (Connection) tries boards with the service UUID one at a
 time: first those already seen (most recently seen first), then any whose
@@ -1907,6 +1907,18 @@ the capture sidecars. Options (they can combine):
 - refuse a calibration whose `device_id` ends in `-TEST` (FW-1's test
   board) for `SI-` captures, so a test board can never record study data.
 
+**Closed (S10b, user decision at plan approval 2026-12-02, option C):**
+each foot binds one board at pairing (BLE address + calibration
+`device_id`); a bound foot tries only its address, and a board at that
+address with another calibration id is refused before START
+(`ProblemKind.otherBoard`). Researcher › **แผ่นรองเท้าที่จับคู่ไว้** shows
+both boards and has **จับคู่ใหม่** per foot (shows the found id; "ไม่ใช่
+แผ่นนี้" skips it); Diagnostics shows the binding; every sidecar records
+both boards' calibration ids and addresses. The patient's disconnect
+keeps the binding (it only stops the reconnect at start). A calibration
+id ending in `-TEST` is refused for `SI-` captures. The Note 10's
+existing address-only binding records its id at the next connect.
+
 ## 81. The calibration JSON must fit in 512 bytes **(found in SR-1, report 042)** — RESOLVED in the contract (2026-11-09)
 
 A GATT value holds at most 512 bytes. The Appendix C 8-channel example is
@@ -1926,7 +1938,7 @@ FW-1's stored digits give at most 481 bytes even with a 32-character id
 writes long decimals could still overflow; the digit rule stays open for
 the hardware team's track.
 
-## 82. The Safe banner line breaks inside "เกินไป" **(found at the S11-2 Note 10 checkpoint)** — OPEN — S10b
+## 82. The Safe banner line breaks inside "เกินไป" **(found at the S11-2 Note 10 checkpoint)** — RESOLVED in S10b (report 046)
 
 My feet › Pressure, Safe banner (`my_feet_copy.dart`): the line
 "ยังไม่มีจุดใดรับน้ำหนักมากเกินไป" is plain text, so at the user's text
@@ -1937,7 +1949,12 @@ Unchanged since S10, so not an S11 regression. Fix in S10b with the
 expert's text: run the banner lines through `keepTogether` and extend the
 line-break guard to them (report 045).
 
-## 83. Foot-check reminders on the Note 10 appeared all at once, hours late **(found at the S11-2 Note 10 checkpoint)** — OPEN, to investigate — S10b
+**Resolved (S10b):** title and line go through `keepTogether`
+("ทั้งสองข้าง", "น้ำหนัก", "เกินไป"); the guard checks them at every app
+text size × phone font 1.0 / 1.3 from a 320 dp phone, with a control
+showing the +7 text did split.
+
+## 83. Foot-check reminders on the Note 10 appeared all at once, hours late **(found at the S11-2 Note 10 checkpoint)** — INVESTIGATED in S10b: Android deep doze, not the app — decision needed (procedure)
 
 After 1.0.0+7 was installed (2026-11-27) the app was not opened until
 2026-12-01 23:32. At that start the tray held the reminders for 29 Nov,
@@ -1954,6 +1971,21 @@ reminder time and see whether it fires (`dumpsys alarm`,
 procedure asks volunteers to open the app daily or to exempt it from
 battery optimisation (a phone setting, so the user's call).
 
+**Investigated (S10b, report 046 §B7, read-only adb on 2026-12-02):** the
+2 Dec 16:22 reminder (alarm window to 17:22) was posted at 22:20:57 while
+the app was not open (last closed 01:09, opened 23:18). `dumpsys
+deviceidle` shows the phone in deep idle from 16:18:15 to its next
+maintenance window at 22:18:15 (6 h, `max_idle_to`); the screen was off
+15:10–23:18; the app's standby bucket went to RARE (`reason=p`, adaptive
+battery's prediction) at 16:18. The alarm (`inexactAllowWhileIdle`) was
+held to that window. The app scheduled it correctly; the 1 Dec case was
+clouded by the force-stop. Not an app bug, so no code change. Options for
+the user (phone setting or procedure, not code): (a) accept (a reminder
+can arrive hours late on an idle phone); (b) ask volunteers to exempt the
+app from battery optimisation (Settings › Apps › SmartInsole › Battery ›
+Unrestricted); (c) exact alarms (`SCHEDULE_EXACT_ALARM`, policy review;
+not requested, per the user).
+
 ## 84. Android's auto-group header shows the reminder's camera icon over foot alerts **(found at the S11-2 Note 10 checkpoint)** — OPEN, minor — after study
 
 With 4 or more of the app's notifications in the tray, Android bundles
@@ -1962,7 +1994,7 @@ reminder's camera. Each foot alert inside still shows the footprints
 icon and "SmartInsole". Setting an explicit `groupKey` per channel (alerts
 vs reminders) would give foot alerts their own footprints header.
 
-## 85. The FOOT_CHECK_FINDING title leaves "ดู" alone on its line **(found while recording the expert-review clips, 2026-12-02)** — OPEN — S10b
+## 85. The FOOT_CHECK_FINDING title leaves "ดู" alone on its line **(found while recording the expert-review clips, 2026-12-02)** — RESOLVED in S10b (report 046)
 
 Foot-check finding result (opened from the Alerts list): the title
 "พบสิ่งที่ควรให้แพทย์ดู" wraps as "พบสิ่งที่ควรให้แพทย์ / ดู" on the
@@ -1972,7 +2004,11 @@ narrower phones). Fix in S10b: keep "แพทย์ดู" (or "ให้แพ
 through `keepTogether` and add the title to the line-break guard at every
 text size.
 
-## 86. A foot-check finding saved without photos still talks about photos **(found while recording the expert-review clips, 2026-12-02)** — OPEN — S10b
+**Resolved (S10b):** "แพทย์ดู" is in `thaiWords` and joined in
+`FootCheckCopy.foundTitle` and the Alerts list title; guarded at every
+text size.
+
+## 86. A foot-check finding saved without photos still talks about photos **(found while recording the expert-review clips, 2026-12-02)** — RESOLVED in S10b (report 046)
 
 A finding saved answer-only (no photos; the sample alert's check) shows
 "ควรทำ: ไปพบแพทย์หรือพยาบาลภายใน 1–2 วัน และนำรูปที่ถ่ายไว้ไปให้ดู" in
@@ -1981,7 +2017,13 @@ Fix in S10b (user, 2026-12-02): a finding without photos must not tell the
 volunteer to show photos and must not offer "ดูรูปที่บันทึกไว้"; the
 expert reviews the photo-free wording.
 
-## 87. PTI detail can show the measured value equal to the threshold **(found while recording the expert-review clips, 2026-12-02)** — OPEN — S10b
+**Resolved (S10b):** a finding whose check has no photos now (saved
+answer-only, or photos past 30 days) says "ไปพบแพทย์หรือพยาบาลภายใน 1–2 วัน"
+(draft for the expert, Appendix A) in the Alerts list and on Something
+found, and Something found shows "ดูรูปที่บันทึกไว้" only when the check
+has photos. Saved's general photo-history button is unchanged.
+
+## 87. PTI detail can show the measured value equal to the threshold **(found while recording the expert-review clips, 2026-12-02)** — RESOLVED in S10b (report 046)
 
 `PRESSURE_PTI` detail › ดูตัวเลขละเอียด showed "ค่าที่วัดได้ 80 kPa·s
 เฉลี่ยต่อก้าว" and "เกณฑ์ 80 kPa·s เฉลี่ยต่อก้าว": the alert fires above
@@ -1989,3 +2031,39 @@ the threshold, but both round to the same whole number. Fix in S10b
 (user, 2026-12-02): show a decimal where rounding would make them equal,
 or say "above the limit" explicitly. Check the other codes' measured vs
 threshold lines for the same rounding.
+
+**Resolved (S10b):** PEAK, WATCH, PTI, LOAD_CONCENTRATION and the ΔT row
+add a decimal (up to 2) until the shown value is above the shown
+threshold; past that the value reads "มากกว่า {threshold}". Boundary
+tests in `alert_view_test.dart`. Checked the other codes: DEVICE_LOST
+rounds minutes up (always above), BATTERY_LOW and ASYMMETRY_PEAK show no
+threshold row.
+
+## 88. How many pressure sensors the FSR insole has is unconfirmed **(found in S10b)** — OPEN — hardware team
+
+The docs said "the insoles keep their 8 Velostat pads" (S11). S10b
+replaced "Velostat" with thin-film FSR (user, 2026-12-02) but kept the
+count of 8 as written, without the material. Whether the FSR build also
+has 8 sensors (6 read) or only the 6 read sites is for the hardware team
+to confirm; the app reads 6 either way.
+
+## 89. FSR range: 200 kPa is past the FSR 402 datasheet's force range, and the pull-down decides where the ADC saturates **(found in S10b, report 046 §C9)** — OPEN — bench test (FW-1)
+
+Datasheet estimate only (generic FSR 402-style part, Ø 12.7 mm): 200 kPa
+is about 25 N, past the ~20 N force range (≈158 kPa). With 1 kΩ the
+divider reaches the C3's 2.45 V flag only near 460 kPa, so 200 kPa reads
+(about 2.1 V, ~2,600 counts) but where the FSR's response flattens; with
+3.3 kΩ it saturates near 66 kPa and with 10 kΩ near 16 kPa, so neither
+can reach `watchKpa` 75 / `alertKpa` 200. The bench test (report 043 §8)
+decides; no threshold change without the user.
+
+## 90. A participant's non-capture data stays on the phone after Delete from phone **(found in S10b, report 046 §C10)** — OPEN — procedure decision
+
+Delete from phone removes the session folder and its capture-tagged
+alerts only. Temperature readings, daily summaries (30-day retention),
+untagged alerts (30 days), the quiet-standing baselines (kept until
+replaced or cleared), foot checks and photos (30 days), the name in
+Settings, and a staged export copy (if the export script's removal was
+answered "no") stay. "Clear app database (test data)" removes all but
+the capture-tagged alerts, the capture folders and the export folder.
+Decide whether the study procedure runs the clear between participants.
