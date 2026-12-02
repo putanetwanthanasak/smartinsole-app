@@ -42,9 +42,9 @@ class ResearcherScreen extends StatelessWidget {
       ),
       _CaptureCard(),
       _DeviceCard(),
-      _BoardsCard(),
       _BaselineCard(),
       _DeviceInfoCard(),
+      _BoardsCard(),
       _DiagnosticsCard(),
     ];
     return Scaffold(
