@@ -363,7 +363,8 @@ site name or strand a short last word. `lib/text/thai_break.dart`
 - Retry waits and the debug screen's tick are timers; connection state and
   "last packet X s ago" are not latched by them (rule 2).
 - The user's Disconnect sends STOP and never reconnects; on Connection,
-  "ยกเลิกการเชื่อมต่อ" also forgets the remembered insole (S8B).
+  "ยกเลิกการเชื่อมต่อ" pauses the reconnect at start and keeps the
+  board bound (S10b; it forgot the insole from S8B to S10a).
 - Patients connect through `FootFinder` (`lib/ble/foot_finder.dart`, one
   per foot, on top of `BleDataSource.connectTo`; the connect sequence is
   unchanged). It remembers each foot's insole and reconnects it at app
