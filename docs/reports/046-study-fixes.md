@@ -232,6 +232,16 @@ record Diagnostics › Storage counts and `firstInstallTime`, then install
 with `adb install -r` (keeps all data) **only after your OK**, and check
 both are unchanged afterwards.
 
+**Install record (2026-12-05 02:50, done by me, read-only checks):**
+`adb install -r` of `a4951c5b…bf8c`: Success. versionCode 7 → 8,
+`firstInstallTime` 2026-10-18 19:20:47 unchanged. App external files:
+49 before and after, same content hash. Diagnostics › Storage before and
+after: alerts 57 · capture-tagged 9 · temperature rows L 403 / R 196.
+Researcher › boards card after the install: both feet bound by address
+only ("รหัสแผ่นยังไม่ทราบ", "ไม่ได้เชื่อมต่อ"; boards off), as expected
+before their next stream (5c). Screenshots with board addresses are kept
+out of the repo.
+
 1. **Install +8:** Settings shows "1.0.0+8"; Storage counts and
    `firstInstallTime` unchanged.
 2. **Binding (5c):** both feet reconnect on their own; Researcher ›
