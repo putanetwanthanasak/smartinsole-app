@@ -1,0 +1,295 @@
+# 046 — S10b: final app fixes before the study build, release 1.0.0+8
+
+**Status: in progress: spec-review findings 1 and 3 still to fix (§7); Note 10 checkpoint waiting on user**
+(2026-12-03, branch `work/s10b-study-fixes`, from main after PR #42).
+Plan approved 2026-12-02 with every recommended default (§8). Expert text
+changes are not in this build (they come as +9). No firmware was flashed;
+`firmware/insole` comments only (item 8).
+
+## 1. What changed
+
+| Commit | Item | Change |
+|---|---|---|
+| 65eee82 | A3 | Pressure dots 7 / 10 / 12, no data and not recorded 9, trigger ring + 5, **painted before (beneath) every dot** (decision 36). Top-3 row dots stay 0.8 × the level radius (11.2 / 16 / 19.2 px). |
+| 2de69da | A4 | BACKLOG 82 / 85: Safe banner ("ทั้งสองข้าง", "น้ำหนัก", "เกินไป") and the finding title ("แพทย์ดู") through `keepTogether`; `thaiWords` gains both phrases; the line-break guard runs every app text size × phone font 1.0 / 1.3 with a control proving the +7 text did split. |
+| b0ed571 | A1, A2 | BACKLOG 86: a finding without photos says "ไปพบแพทย์หรือพยาบาลภายใน 1–2 วัน" (draft) in the Alerts list and on Something found, and the "ดูรูปที่บันทึกไว้" button shows only when the check has photos. BACKLOG 87: `measuredVsThreshold` (§3). *This commit alone does not compile (it uses `batteryText` from the next one); noted in its message.* |
+| a7d1d3c | B5 | Battery 255 → "USB" everywhere a battery is shown; the capture pre-check refuses an `SI-` start on a USB board (TEST- allowed); sidecar per foot gains `address`, `externalPowerStart`, `externalPowerEnd`; capture fixture regenerated (additive keys). |
+| 68c6dc1 | B6 | Board binding (BACKLOG 80, option C, §4). |
+| a2ad0f0 | C8 | "Velostat" → thin-film FSR (generic FSR 402-style) in the living docs, `sensor_layout.json` + `foot_layout.dart`, `firmware/insole` comments and `cal_trial.py`. Reports 043–045 unchanged. `pio run -e buildcheck` SUCCESS, native tests 28/28; nothing flashed. |
+| cf44970 | — | Goldens regenerated and reviewed (69 changed: dots, banner, finding, USB text); the Bound boards card moved after "ข้อมูลอุปกรณ์" (it pushed the baseline row out of a golden's lazy list); the Connection disconnect test now expects the binding to stay. |
+| bdf0bda | docs | DESIGN-SPEC §1, §7.1 (measured vs threshold), §10.2 (boards card, re-pair sheet, battery 255), §11.4, Appendix A, decision 36; STUDY-CAPTURE (binding, re-pair, SI- pre-check, sidecar keys); `mobile/CLAUDE.md`; BACKLOG 80, 82, 83, 85–87 updated, new 88–90; `pubspec` 1.0.0+8. |
+| 2a9e469 | — | Screenshots (this folder); `mobile/CLAUDE.md` disconnect line. |
+
+## 2. Verification
+
+| Check | Result |
+|---|---|
+| `flutter analyze` | no issues |
+| `flutter test` (goldens included) | 1158 passed |
+| `load_capture.py --selftest` | PASS |
+| Goldens reviewed | `my_feet_watch_100` (dots separated, ring under neighbours), `alert_detail_pressure_peak_100`, `foot_check_something_found` (no-photo step, no photo button) |
+| Emulator (Pixel, `MOCK=safe`, Dart MCP) | [My feet Safe banner](046-study-fixes/emu-my-feet-safe.png) one line each, unbroken words; [PEAK detail map](046-study-fixes/emu-alert-peak-map.png): the ring around the high MTH1 dot is drawn under the low MTH2–3 dot; [Researcher boards card](046-study-fixes/emu-researcher-boards.png) (locked with the mock, "ข้อมูลจำลอง"). No runtime errors. |
+| Release APK | 1.0.0+8, 93 835 225 bytes, SHA-256 `0f46d8b950992dd105870fbd9b967d670f6bb9c3f87fb12f3cc5968bb7ef57f9`; `check_release_resources.sh`: both notification icons present. Built from cf44970; later commits are docs only. (The build needed `JAVA_HOME=/snap/android-studio/current/jbr`; no JDK is on the PATH.) |
+| `pio run` (firmware/insole, comments only) | buildcheck SUCCESS, native 28/28; the left/right envs stop at the pin-map `#error` guard by design |
+| Spec review | §7 |
+| Note 10 checkpoint | §6, **waiting on user** |
+
+### Dots: before and after (item 3)
+
+| Before (+7, Note 10) | After (+8, emulator) |
+|---|---|
+| ![before](046-study-fixes/note10-before-alert-map.png) | ![after](046-study-fixes/emu-alert-peak-map.png) |
+
+Before: 8 / 11 / 14 with the ring painted last, so a high MTH1 ring cut
+across the low MTH2–3 dot and high neighbours touched. After: 7 / 10 / 12,
+ring + 5 beneath; the neighbour sits on top of the ring. The before
+screenshots are bench test data (no volunteer data exists yet). The Note
+10 "after" pictures are checkpoint item 6.
+
+## 3. Measured vs threshold (item 2, BACKLOG 87)
+
+Every rule fires strictly above its threshold, so a value displayed at or
+below the threshold is a rounding artefact. `measuredVsThreshold(value,
+threshold, {decimals})` in `alert_view.dart` starts at the row's usual
+precision and adds a decimal (up to 2) until the shown value is above the
+shown threshold; beyond that it shows "มากกว่า {threshold}" (draft).
+Applied to PEAK, WATCH, PTI, LOAD_CONCENTRATION and the ΔT row (|ΔT|, one
+decimal to start). Tests at the boundaries (`alert_view_test.dart`): 81.4 vs 80 → "81"
+(no collision, unchanged); 80.4 → "80.4"; 80.04 → "80.04"; 80.6 → "81";
+200.3 vs 200 → "200.3"; 60.2 % vs 60 → "60.2"; ΔT 2.21 vs 2.2 → "2.21";
+80.0004 → "มากกว่า 80"; plus a sweep over every threshold and step that
+checks the shown value is always above the shown one (or "มากกว่า"). Other codes: DEVICE_LOST rounds
+minutes up, BATTERY_LOW and ASYMMETRY_PEAK show no threshold row.
+
+## 4. Board binding (item 6, BACKLOG 80)
+
+Option C as approved: each foot binds one board at pairing (BLE address +
+calibration `device_id`).
+
+- A bound foot connects only its address; any other board of that side is
+  never tried. A board at the bound address with a different calibration
+  id is refused before START (`ProblemKind.otherBoard`, shown on
+  Diagnostics), the same place rule 8 refuses a wrong side.
+- 5a: the patient's "ยกเลิกการเชื่อมต่อ" stops the link and pauses the
+  reconnect at app start; the binding stays. Connecting again from
+  Connection unpauses.
+- 5b: a calibration id ending `-TEST` is refused by the pre-check for
+  `SI-` codes; `TEST-` codes accept it.
+- 5c: the Note 10's existing address-only binding records its calibration
+  id at the next stream (logged "found this foot's insole … (calibration
+  …)").
+- Researcher › "แผ่นรองเท้าที่จับคู่ไว้": id · address · state per foot,
+  and "จับคู่เท้า…ใหม่" (sheet: switch the other boards of that foot off,
+  search, show the found id, "ใช่ ใช้แผ่นนี้" / "ไม่ใช่แผ่นนี้" which skips
+  that board and searches again). Locked during a capture and with the
+  mock. **The S11-2 case** (left bound to the old unpowered board): open
+  the card, "จับคู่เท้าซ้ายใหม่", the study board is the only powered left
+  board, confirm its id: one step.
+- Every sidecar already carried both calibration ids
+  (`calibration.deviceId`); it now also records each board's `address`.
+
+Tests: `foot_finder_test.dart` group "board binding" (5 tests: pairing
+remembers address and id, a bound foot never tries another board, the
+bound address with another id is refused before START, an address-only
+binding records its id, re-pair replaces the old unpowered board), the
+rewritten disconnect test (pauses, keeps the binding), the Connection
+disconnect widget test, and capture pre-check tests for USB and `-TEST`.
+
+## 5. Report-only items
+
+### B7. BACKLOG 83: three reminders at once — Android deep doze, not the app
+
+Read-only adb on the Note 10 (Android 12), 2026-12-02 evening; raw output
+kept outside the repo.
+
+- The app schedules one-shot daily alarms (`inexactAllowWhileIdle`,
+  window + 1 h) correctly: 3–6 Dec at 16:22 were queued.
+- 2 Dec: the screen was off 15:10–23:18. At 16:18:14 the app's standby
+  bucket went to RARE (`reason=p`, adaptive battery's prediction); at
+  16:18:15 the phone entered deep idle; the next maintenance window was
+  22:18:15 (`max_idle_to` 6 h). The 16:22 reminder was posted at 22:20:57
+  with the app not opened (last opened 23:18). Android held the alarm to
+  the maintenance window.
+- The app is not on the deviceidle whitelist; its app-ops allow alarms.
+- 1 Dec's "all at 23:32:57" coincided with the process starting after a
+  force-stop, which re-posts missed reminders together.
+
+**Not an app bug, so no code change.** Options (decision needed, §8):
+(a) accept, a reminder can be hours late on an idle phone; (b) ask
+volunteers to set the app's battery to "Unrestricted" (Settings › Apps ›
+SmartInsole › Battery), which takes it off adaptive battery's buckets
+(deep doze still applies, but allow-while-idle alarms get through more
+often); (c) exact alarms (`SCHEDULE_EXACT_ALARM`), not requested, per your
+instruction.
+
+### C9. FSR range check (datasheet estimate, no code)
+
+The part is generic, so this uses the Interlink FSR 400-series typical
+force–resistance curve (≈ 30 kΩ at 0.2 N, 6 kΩ at 1 N, 1 kΩ at 10 N,
+250 Ω at 100 N; log-log interpolation). Circuit: FSR from 3.3 V, pull-down
+to ground, ADC across the pull-down; option B counts = mV × 4095 / 3300;
+the C3 reads to 2.5 V and flags saturation from 2.45 V. Pressure is
+force over the active area. **The bench test (BACKLOG 89) is the real
+answer; these numbers can be off by a factor of 2 (part-to-part ±25 %,
+plus the puck/area assumption).**
+
+FSR 402-style, active Ø 12.7 mm (127 mm²):
+
+| kPa | N | R_fsr | 1 kΩ: V / counts | 3.3 kΩ | 10 kΩ |
+|---|---|---|---|---|---|
+| 10 | 1.3 | 5.0 kΩ | 0.55 V / 683 | 1.31 V / 1630 | 2.20 V / 2732 |
+| 75 | 9.5 | 1.04 kΩ | 1.62 V / 2007 | 2.51 V / sat | 2.99 V / sat |
+| 200 | 25.3 | 571 Ω | 2.10 V / 2606 | sat | sat |
+| 400 | 50.7 | 376 Ω | 2.40 V / 2975 | sat | sat |
+
+FSR 400-style, active Ø ≈ 5 mm (20 mm²):
+
+| kPa | N | R_fsr | 1 kΩ | 3.3 kΩ | 10 kΩ |
+|---|---|---|---|---|---|
+| 10 | 0.2 | 29.6 kΩ | 0.11 V / 134 | 0.33 V / 411 | 0.83 V / 1034 |
+| 75 | 1.5 | 4.3 kΩ | 0.62 V / 768 | 1.43 V / 1771 | 2.30 V / 2857 |
+| 200 | 4.1 | 2.0 kΩ | 1.09 V / 1356 | 2.05 V / 2541 | sat |
+| 400 | 8.1 | 1.2 kΩ | 1.52 V / 1881 | 2.43 V / 3018 | sat |
+
+Where it saturates (FSR 402, Ø 12.7 mm):
+
+- **ADC limit (2.45 V):** 1 kΩ at ≈ 58 N ≈ 460 kPa; 3.3 kΩ at ≈ 8 N ≈
+  66 kPa; 10 kΩ at ≈ 2 N ≈ 16 kPa.
+- **FSR force limit:** the datasheet's range ends near 20 N ≈ 158 kPa;
+  above it the curve flattens and repeatability and drift get worse.
+
+**Is 200 kPa reachable?** With 1 kΩ, yes on the ADC (≈ 2.1 V, 2,600
+counts, ≈ 1.8 counts per kPa between 200 and 400), but 200 kPa is ≈ 25 N,
+past the 402's ~20 N range: the reading exists but sits on the flattened,
+least repeatable part of the curve. With 3.3 kΩ or 10 kΩ the ADC
+saturates below `watchKpa` 75 and `alertKpa` 200 — neither can be used
+with the 402. **Keep 1 kΩ for a 402-size sensor.**
+
+**Smaller FSR (FSR 400):** the same pressure is ~6× less force, so 200 kPa
+is ≈ 4 N, well inside the range. With 3.3 kΩ it covers 10–400 kPa
+without saturating (just under 2.45 V at 400), with most of the span in
+the useful range; with 1 kΩ the low end (10 kPa ≈ 0.2 N) is at the turn-on
+threshold. Trade-off: a 5 mm spot under a metatarsal head is very
+placement-sensitive and can miss the peak. A design question for the
+hardware team, not an app change.
+
+**Does §5.1's F = a·R^b fit an FSR 402?** Roughly. A least-squares fit to
+the typical curve over 1–60 N gives a ≈ 1.9 × 10⁵, b ≈ −1.41, within
+±13 %. The curve is not a single power law: the local slope is −1.29 over
+1–10 N and −1.66 over 10–60 N, so one (a, b) pair is about ±13 % across
+the range — inside the part's own ±25 % spread. The contract's example
+(a = 1.23 × 10⁵, b = −1.05) is far flatter than a 402 curve and is only an
+example; each board's real a, b come from calibration (report 043 §8). If
+the bench test shows the 10 kPa and 200 kPa ends disagree by more than
+~15 %, a two-segment fit is the fix (a contract change, not this session).
+
+### C10. Delete from phone and what stays
+
+Confirmed: "Delete from phone" deletes the session folder **and** that
+capture's alerts (`alerts.deleteForCapture(stamp)`; test "Delete from phone
+removes the session and its alerts only" in `capture_alerts_test.dart`).
+Report 029's gap is closed. Capture-stamped alerts are the ones raised
+while that session's screen was open.
+
+What stays on the phone after export + delete (BACKLOG 90):
+
+| Data | Where | Kept until |
+|---|---|---|
+| Staged export copy | `<ext>/export/<sessionId>` | removed by `export_capture.py` unless the researcher answers "n" |
+| Alerts raised outside the session screen | database | 30-day retention, or "Clear app database" |
+| Temperature readings, daily summaries | database | 30 days, or the clear |
+| Foot checks and photos | database + app files | 30 days, "ลบรูปถ่ายเท้าทั้งหมด", or the clear |
+| Quiet-standing baselines (per insole id) | database | replaced, or the clear |
+| Settings: name, text size, reminder, bound boards, paused flag | shared preferences | changed by hand |
+| BLE log | memory | app restart |
+
+"Clear app database (test data)" removes everything in the database rows
+above except capture-stamped alerts; it never touches capture folders or
+the export folder. Whether the study procedure runs it between
+participants is a decision (§8).
+
+### C11. Model A timing
+
+From `GaitEstimator` and `shared/model_input.json`:
+
+- **When:** only while both feet are usable, walking is detected, both
+  quiet-standing baselines exist, and the window has no gap.
+- **How often:** every stride of 50 samples = 1 s of **sample time**
+  (from sample timestamps, not a timer).
+- **Window and overlap:** 100 samples = 2 s at 50 Hz; stride 1 s, so 50 %
+  overlap.
+- **Smoothing:** none. The app shows the latest result only. A result for
+  an older stride that arrives late is dropped; if the model is still busy
+  when a stride ends, that stride is skipped.
+- A result counts as fresh for window + stride (3 s). Below
+  `model.minConfidence` (0.60, `thresholds.json`) the rule-based result is
+  shown instead, and the gait note uses only a fresh model result ≥ 0.60.
+
+## 6. Note 10 checkpoint — **waiting on user**
+
+Before installing: plug in the Note 10, unlock, allow USB debugging. I
+record Diagnostics › Storage counts and `firstInstallTime`, then install
+with `adb install -r` (keeps all data) **only after your OK**, and check
+both are unchanged afterwards.
+
+1. **Install +8:** Settings shows "1.0.0+8"; Storage counts and
+   `firstInstallTime` unchanged.
+2. **Binding (5c):** both feet reconnect on their own; Researcher ›
+   "แผ่นรองเท้าที่จับคู่ไว้" shows each foot's calibration id and address.
+   If the left shows the old board's id or "ไม่ได้เชื่อมต่อ", that is the
+   S11-2 case: switch every other left board off, "จับคู่เท้าซ้ายใหม่" →
+   "จับคู่ใหม่", check the id, "ใช่ ใช้แผ่นนี้".
+3. **Other board refused:** with the bound left board off and another left
+   board on, the app does not connect to it (Diagnostics log).
+4. **Disconnect keeps the binding:** Connection › "ยกเลิกการเชื่อมต่อ"
+   (left), close and reopen the app: the left is not reconnected and the
+   boards card still shows its id; "เชื่อมต่อเท้าซ้าย" brings the same
+   board back.
+5. **USB:** with a board on USB power (no battery), Home and Connection
+   show "USB", not "255%". Research capture: with a `TEST-` code the
+   pre-check passes; type an `SI-` code and the pre-check shows "no
+   battery (USB power) …". Go back without starting.
+6. **Dots:** an alert detail and My feet › Pressure: dots 7 / 10 / 12
+   readable, the ring under its neighbours, no-data dots and the top-3 row
+   dots readable (please send a screenshot of each for this report).
+7. **Line breaks:** My feet Safe banner and a finding title at "ใหญ่มาก"
+   with the phone's font at its largest: no word split, no lone "ดู".
+8. **No-photo finding:** a foot check "ตอบคำถามอย่างเดียว" with one "มี":
+   step 4 reads "ไปพบแพทย์หรือพยาบาลภายใน 1–2 วัน", no "ดูรูปที่บันทึกไว้"
+   button; the Alerts list's "ควรทำ" is the same.
+9. **(optional, BACKLOG 83)** leave the app closed today; note when the
+   16:22 reminder arrives.
+
+## 7. Spec review
+
+| # | Severity | File:line | Mismatch (summary of the reviewer's text) | Resolution |
+|---|---|---|---|---|
+| 1 | major | `researcher_sheets.dart:197-227` | `_repair` rebuilds before `repair()` has stopped the link and forgotten the old address, so the sheet can briefly show the **old** board as "found" (and again the rejected one after "ไม่ใช่แผ่นนี้"); confirming then lets the background search bind an unchecked board | **OPEN: must fix before the APK goes on the Note 10** (track the sheet's own phase instead of reading the store mid-stop; rebuild +8 after) |
+| 2 | major | `researcher_sheets.dart:208-261` | Sheet copy has extra lines/labels vs DESIGN-SPEC §10.2 | Open: update §10.2 to the built (draft) copy |
+| 3 | minor | `researcher_sheets.dart:227-251`, `foot_finder.dart:150-155` | Bluetooth not ready: `find()` returns without a state, the sheet spins forever, binding already cleared | Open: fix with 1 |
+
+Spec gaps the reviewer listed (to decide or note): Connection shows `otherBoard` as the generic not-found card; a board is bound before "ใช่ ใช้แผ่นนี้"; "ลองอีกครั้ง" after "ไม่ใช่แผ่นนี้" forgets the exclusion; card values "รหัสแผ่นยังไม่ทราบ" / "ข้อมูลจำลอง" not in the spec; cancelling a re-pair leaves the foot unbound; the "จุดที่เกินเกณฑ์" ΔT list still rounds to 1 decimal; resuming an SI- session skips the pre-check (pre-existing).
+
+## 8. Decisions needed
+
+1. **BACKLOG 83 reminders:** (a) accept late reminders, (b) add
+   "Battery › Unrestricted" to the volunteer set-up, or (c) exact alarms.
+   Recommended: **(b)**, a set-up step, no code.
+2. **BACKLOG 90, between participants:** run "Clear app database (test
+   data)" after each participant's export + delete? Recommended: **yes**,
+   added to STUDY-CAPTURE once you agree.
+3. **BACKLOG 88 / 89 (hardware team):** confirm the sensor count of the
+   FSR build, and bench-test 1 kΩ with the real FSR at 75 / 200 kPa.
+
+## 9. Leftovers and next session
+
+- +9: expert text changes (Appendix A), out of scope here.
+- BACKLOG 84 (group header icon) after the study.
+- The Note 10 "after" dot screenshots come from checkpoint item 6.
+
+## 10. Build numbers on the study phone
+
+| Build | Session | SHA-256 |
+|---|---|---|
+| 1.0.0+7 | S11-2 | `3fc6e5673fe18ce52970637df8fecfd5a2ae1d01e8fd1f2f8790b1e2d1bd0081` |
+| **1.0.0+8** | **S10b** | `0f46d8b950992dd105870fbd9b967d670f6bb9c3f87fb12f3cc5968bb7ef57f9` (not yet installed) |
