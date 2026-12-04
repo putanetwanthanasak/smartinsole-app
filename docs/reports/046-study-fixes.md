@@ -1,6 +1,6 @@
 # 046 — S10b: final app fixes before the study build, release 1.0.0+8
 
-**Status: in progress: spec-review findings 1 and 3 still to fix (§7); Note 10 checkpoint waiting on user**
+**Status: done; Note 10 checkpoint waiting on user (§6)**
 (2026-12-03, branch `work/s10b-study-fixes`, from main after PR #42).
 Plan approved 2026-12-02 with every recommended default (§8). Expert text
 changes are not in this build (they come as +9). No firmware was flashed;
@@ -25,11 +25,11 @@ changes are not in this build (they come as +9). No firmware was flashed;
 | Check | Result |
 |---|---|
 | `flutter analyze` | no issues |
-| `flutter test` (goldens included) | 1158 passed |
+| `flutter test` (goldens included) | 1161 passed (after the re-pair fix) |
 | `load_capture.py --selftest` | PASS |
 | Goldens reviewed | `my_feet_watch_100` (dots separated, ring under neighbours), `alert_detail_pressure_peak_100`, `foot_check_something_found` (no-photo step, no photo button) |
 | Emulator (Pixel, `MOCK=safe`, Dart MCP) | [My feet Safe banner](046-study-fixes/emu-my-feet-safe.png) one line each, unbroken words; [PEAK detail map](046-study-fixes/emu-alert-peak-map.png): the ring around the high MTH1 dot is drawn under the low MTH2–3 dot; [Researcher boards card](046-study-fixes/emu-researcher-boards.png) (locked with the mock, "ข้อมูลจำลอง"). No runtime errors. |
-| Release APK | 1.0.0+8, 93 835 225 bytes, SHA-256 `0f46d8b950992dd105870fbd9b967d670f6bb9c3f87fb12f3cc5968bb7ef57f9`; `check_release_resources.sh`: both notification icons present. Built from cf44970; later commits are docs only. (The build needed `JAVA_HOME=/snap/android-studio/current/jbr`; no JDK is on the PATH.) |
+| Release APK | 1.0.0+8, 93 835 225 bytes, SHA-256 `a4951c5be24d2ccfa77988e0cb6a1722511bd385f280541a131d085fbe7ebf8c`; `check_release_resources.sh`: both notification icons present. Built from 846a98a (the re-pair fix); later commits are docs only. An earlier +8 (`0f46d8b9…57f9`, before the fix) was never installed anywhere. (The build needed `JAVA_HOME=/snap/android-studio/current/jbr`; no JDK is on the PATH.) |
 | `pio run` (firmware/insole, comments only) | buildcheck SUCCESS, native 28/28; the left/right envs stop at the pin-map `#error` guard by design |
 | Spec review | §7 |
 | Note 10 checkpoint | §6, **waiting on user** |
@@ -239,6 +239,9 @@ both are unchanged afterwards.
    If the left shows the old board's id or "ไม่ได้เชื่อมต่อ", that is the
    S11-2 case: switch every other left board off, "จับคู่เท้าซ้ายใหม่" →
    "จับคู่ใหม่", check the id, "ใช่ ใช้แผ่นนี้".
+   Then, with the phone's Bluetooth off, "จับคู่เท้าซ้ายใหม่" →
+   "จับคู่ใหม่" shows "บลูทูธยังไม่พร้อม" (no spinner) and the card still
+   shows the same id; Bluetooth back on.
 3. **Other board refused:** with the bound left board off and another left
    board on, the app does not connect to it (Diagnostics log).
 4. **Disconnect keeps the binding:** Connection › "ยกเลิกการเชื่อมต่อ"
@@ -257,29 +260,36 @@ both are unchanged afterwards.
 8. **No-photo finding:** a foot check "ตอบคำถามอย่างเดียว" with one "มี":
    step 4 reads "ไปพบแพทย์หรือพยาบาลภายใน 1–2 วัน", no "ดูรูปที่บันทึกไว้"
    button; the Alerts list's "ควรทำ" is the same.
-9. **(optional, BACKLOG 83)** leave the app closed today; note when the
+9. **Battery setting (yours, STUDY-CAPTURE step 0):** Settings › Apps ›
+   SmartInsole › Battery › Unrestricted.
+10. **(optional, BACKLOG 83)** leave the app closed today; note when the
    16:22 reminder arrives.
 
 ## 7. Spec review
 
 | # | Severity | File:line | Mismatch (summary of the reviewer's text) | Resolution |
 |---|---|---|---|---|
-| 1 | major | `researcher_sheets.dart:197-227` | `_repair` rebuilds before `repair()` has stopped the link and forgotten the old address, so the sheet can briefly show the **old** board as "found" (and again the rejected one after "ไม่ใช่แผ่นนี้"); confirming then lets the background search bind an unchecked board | **OPEN: must fix before the APK goes on the Note 10** (track the sheet's own phase instead of reading the store mid-stop; rebuild +8 after) |
-| 2 | major | `researcher_sheets.dart:208-261` | Sheet copy has extra lines/labels vs DESIGN-SPEC §10.2 | Open: update §10.2 to the built (draft) copy |
-| 3 | minor | `researcher_sheets.dart:227-251`, `foot_finder.dart:150-155` | Bluetooth not ready: `find()` returns without a state, the sheet spins forever, binding already cleared | Open: fix with 1 |
+| 1 | major | `researcher_sheets.dart:197-227` | `_repair` rebuilds before `repair()` has stopped the link and forgotten the old address, so the sheet can briefly show the **old** board as "found" (and again the rejected one after "ไม่ใช่แผ่นนี้"); confirming then lets the background search bind an unchecked board | **Fixed in 846a98a.** The sheet has its own phases (confirm → clearing → searching / Bluetooth off); it reads the store only after `repair()` has cleared the old binding and started a fresh search, so "found" can only be a board that search bound. Test `repair_sheet_test.dart` (the STOP write delayed 300 ms, as on a phone; fails on the old code with "found shown before the clear"). |
+| 2 | major | `researcher_sheets.dart:208-261` | Sheet copy has extra lines/labels vs DESIGN-SPEC §10.2 | Fixed: DESIGN-SPEC §10.2 now lists the built (draft) copy of every sheet state and the card values. |
+| 3 | minor | `researcher_sheets.dart:227-251`, `foot_finder.dart:150-155` | Bluetooth not ready: `find()` returns without a state, the sheet spins forever, binding already cleared | **Fixed in 846a98a.** `repair()` checks Bluetooth first and returns false without clearing anything; the sheet shows "บลูทูธยังไม่พร้อม" with "ลองอีกครั้ง", no spinner. Tests: `repair_sheet_test.dart` (fails on the old code) and `foot_finder_test.dart` "re-pair with Bluetooth off keeps the binding". |
 
-Spec gaps the reviewer listed (to decide or note): Connection shows `otherBoard` as the generic not-found card; a board is bound before "ใช่ ใช้แผ่นนี้"; "ลองอีกครั้ง" after "ไม่ใช่แผ่นนี้" forgets the exclusion; card values "รหัสแผ่นยังไม่ทราบ" / "ข้อมูลจำลอง" not in the spec; cancelling a re-pair leaves the foot unbound; the "จุดที่เกินเกณฑ์" ΔT list still rounds to 1 decimal; resuming an SI- session skips the pre-check (pre-existing).
+Spec gaps the reviewer listed: now in §10.2: a board is bound when found (closing keeps it), cancelling a search leaves the foot unbound, "ลองอีกครั้ง" keeps the skipped boards (fixed: it used to forget them), the card values. Still open, noted only: Connection shows `otherBoard` as the generic not-found card; a board is bound before "ใช่ ใช้แผ่นนี้"; "ลองอีกครั้ง" after "ไม่ใช่แผ่นนี้" forgets the exclusion; card values "รหัสแผ่นยังไม่ทราบ" / "ข้อมูลจำลอง" not in the spec; cancelling a re-pair leaves the foot unbound; the "จุดที่เกินเกณฑ์" ΔT list still rounds to 1 decimal; resuming an SI- session skips the pre-check (pre-existing).
 
-## 8. Decisions needed
+## 8. Decisions (user, 2026-12-05)
 
-1. **BACKLOG 83 reminders:** (a) accept late reminders, (b) add
-   "Battery › Unrestricted" to the volunteer set-up, or (c) exact alarms.
-   Recommended: **(b)**, a set-up step, no code.
-2. **BACKLOG 90, between participants:** run "Clear app database (test
-   data)" after each participant's export + delete? Recommended: **yes**,
-   added to STUDY-CAPTURE once you agree.
-3. **BACKLOG 88 / 89 (hardware team):** confirm the sensor count of the
-   FSR build, and bench-test 1 kΩ with the real FSR at 75 / 200 kPa.
+1. **BACKLOG 83:** the study Note 10's SmartInsole battery setting goes
+   to **Unrestricted** (volunteers use the study phone). STUDY-CAPTURE
+   step 0; set by the research team, not by me.
+2. **BACKLOG 90:** "Clear app database (test data)" after each
+   participant, **only after** export, `load_capture.py check` PASS,
+   backup and Delete from phone (STUDY-CAPTURE, Export step 6). Checked:
+   the clear works on the database and the photo folder only
+   (`lib/storage/test_data.dart`), so **the board binding, paused flag,
+   sound, text size, reminder and greeting name all stay**. It does
+   remove the quiet-standing baselines, so each participant records a new
+   one; the greeting name may need changing by hand.
+3. **BACKLOG 88 / 89:** the user confirms 6 FSRs per foot and runs the
+   1 kΩ bench test at 75 and 200 kPa when an FSR is wired.
 
 ## 9. Leftovers and next session
 
@@ -292,4 +302,4 @@ Spec gaps the reviewer listed (to decide or note): Connection shows `otherBoard`
 | Build | Session | SHA-256 |
 |---|---|---|
 | 1.0.0+7 | S11-2 | `3fc6e5673fe18ce52970637df8fecfd5a2ae1d01e8fd1f2f8790b1e2d1bd0081` |
-| **1.0.0+8** | **S10b** | `0f46d8b950992dd105870fbd9b967d670f6bb9c3f87fb12f3cc5968bb7ef57f9` (not yet installed) |
+| **1.0.0+8** | **S10b** | `a4951c5be24d2ccfa77988e0cb6a1722511bd385f280541a131d085fbe7ebf8c` (not yet installed) |
