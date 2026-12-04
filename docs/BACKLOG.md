@@ -1954,7 +1954,7 @@ line-break guard to them (report 045).
 text size × phone font 1.0 / 1.3 from a 320 dp phone, with a control
 showing the +7 text did split.
 
-## 83. Foot-check reminders on the Note 10 appeared all at once, hours late **(found at the S11-2 Note 10 checkpoint)** — INVESTIGATED in S10b: Android deep doze, not the app — decision needed (procedure)
+## 83. Foot-check reminders on the Note 10 appeared all at once, hours late **(found at the S11-2 Note 10 checkpoint)** — RESOLVED by procedure in S10b (report 046)
 
 After 1.0.0+7 was installed (2026-11-27) the app was not opened until
 2026-12-01 23:32. At that start the tray held the reminders for 29 Nov,
@@ -1985,6 +1985,11 @@ can arrive hours late on an idle phone); (b) ask volunteers to exempt the
 app from battery optimisation (Settings › Apps › SmartInsole › Battery ›
 Unrestricted); (c) exact alarms (`SCHEDULE_EXACT_ALARM`, policy review;
 not requested, per the user).
+
+**Decision (user, 2026-12-05):** option (b). The study Note 10's
+SmartInsole battery setting is set to Unrestricted by the research team
+(volunteers use the study phone); STUDY-CAPTURE step 0. No code change, no
+exact-alarm permission.
 
 ## 84. Android's auto-group header shows the reminder's camera icon over foot alerts **(found at the S11-2 Note 10 checkpoint)** — OPEN, minor — after study
 
@@ -2039,7 +2044,7 @@ tests in `alert_view_test.dart`. Checked the other codes: DEVICE_LOST
 rounds minutes up (always above), BATTERY_LOW and ASYMMETRY_PEAK show no
 threshold row.
 
-## 88. How many pressure sensors the FSR insole has is unconfirmed **(found in S10b)** — OPEN — hardware team
+## 88. How many pressure sensors the FSR insole has is unconfirmed **(found in S10b)** — OPEN — hardware team (user to confirm 6 per foot)
 
 The docs said "the insoles keep their 8 Velostat pads" (S11). S10b
 replaced "Velostat" with thin-film FSR (user, 2026-12-02) but kept the
@@ -2047,7 +2052,7 @@ count of 8 as written, without the material. Whether the FSR build also
 has 8 sensors (6 read) or only the 6 read sites is for the hardware team
 to confirm; the app reads 6 either way.
 
-## 89. FSR range: 200 kPa is past the FSR 402 datasheet's force range, and the pull-down decides where the ADC saturates **(found in S10b, report 046 §C9)** — OPEN — bench test (FW-1)
+## 89. FSR range: 200 kPa is past the FSR 402 datasheet's force range, and the pull-down decides where the ADC saturates **(found in S10b, report 046 §C9)** — OPEN — bench test when an FSR is wired
 
 Datasheet estimate only (generic FSR 402-style part, Ø 12.7 mm): 200 kPa
 is about 25 N, past the ~20 N force range (≈158 kPa). With 1 kΩ the
@@ -2057,7 +2062,11 @@ divider reaches the C3's 2.45 V flag only near 460 kPa, so 200 kPa reads
 can reach `watchKpa` 75 / `alertKpa` 200. The bench test (report 043 §8)
 decides; no threshold change without the user.
 
-## 90. A participant's non-capture data stays on the phone after Delete from phone **(found in S10b, report 046 §C10)** — OPEN — procedure decision
+**Plan (user, 2026-12-05):** the user runs a 1 kΩ bench test at 75 and
+200 kPa (puck on the active area, loaded with bottles) once an FSR is
+wired.
+
+## 90. A participant's non-capture data stays on the phone after Delete from phone **(found in S10b, report 046 §C10)** — RESOLVED by procedure in S10b
 
 Delete from phone removes the session folder and its capture-tagged
 alerts only. Temperature readings, daily summaries (30-day retention),
@@ -2067,3 +2076,10 @@ Settings, and a staged export copy (if the export script's removal was
 answered "no") stay. "Clear app database (test data)" removes all but
 the capture-tagged alerts, the capture folders and the export folder.
 Decide whether the study procedure runs the clear between participants.
+
+**Decision (user, 2026-12-05):** run "Clear app database (test data)"
+after each participant, only after export, `load_capture.py check` PASS,
+backup and Delete from phone (STUDY-CAPTURE, Export step 6). The clear
+never touches settings (binding, sound, name…); the greeting name is
+changed by hand if needed.
+

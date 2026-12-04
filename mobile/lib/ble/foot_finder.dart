@@ -136,24 +136,7 @@ class FootFinder implements FootConnector {
   @override
   Future<void> find() async {
     if (_finding) return;
-    await hub.start();
-    if (hub.readiness == BleReadiness.checking) {
-      // Another caller started the hub and its permission check is still
-      // running.
-      await hub.readinessChanges
-          .firstWhere((r) => r != BleReadiness.checking)
-          .timeout(readinessWait, onTimeout: () => hub.readiness);
-    }
-    if (hub.readiness == BleReadiness.needsPermission) {
-      await hub.requestPermission();
-    }
-    if (hub.readiness != BleReadiness.ready) {
-      hub.log.add(
-        'find: Bluetooth not ready (${hub.readiness.name})',
-        side: side,
-      );
-      return;
-    }
+    if (!await _ready('find')) return;
     final s = source.state;
     if (s is! LinkIdle && s is! LinkProblem) await source.disconnect();
     _tried.clear();
@@ -169,6 +152,30 @@ class FootFinder implements FootConnector {
       _maybeFinish();
     });
     _considerSeen();
+  }
+
+  /// Starts the hub and waits out its permission check; false (logged)
+  /// when Bluetooth is off, unsupported or not permitted.
+  Future<bool> _ready(String what) async {
+    await hub.start();
+    if (hub.readiness == BleReadiness.checking) {
+      // Another caller started the hub and its permission check is still
+      // running.
+      await hub.readinessChanges
+          .firstWhere((r) => r != BleReadiness.checking)
+          .timeout(readinessWait, onTimeout: () => hub.readiness);
+    }
+    if (hub.readiness == BleReadiness.needsPermission) {
+      await hub.requestPermission();
+    }
+    if (hub.readiness != BleReadiness.ready) {
+      hub.log.add(
+        '$what: Bluetooth not ready (${hub.readiness.name})',
+        side: side,
+      );
+      return false;
+    }
+    return true;
   }
 
   @override
@@ -200,12 +207,16 @@ class FootFinder implements FootConnector {
 
   /// Researcher › re-pair: forgets this foot's board and finds one again,
   /// which is then bound ([find]). [notThis]: the board just found is not
-  /// the study's ("ไม่ใช่แผ่นนี้"); it is skipped from now on.
-  Future<void> repair({String? notThis}) async {
-    if (notThis == null) {
-      _excluded.clear();
-    } else {
+  /// the study's ("ไม่ใช่แผ่นนี้"); it is skipped from now on, also on a
+  /// retry with [keepSkipped]. Returns false, with the binding untouched,
+  /// when Bluetooth is not ready; true once the old binding is cleared
+  /// and the search has started (S10b spec review).
+  Future<bool> repair({String? notThis, bool keepSkipped = false}) async {
+    if (!await _ready('re-pair')) return false;
+    if (notThis != null) {
       _excluded.add(notThis);
+    } else if (!keepSkipped) {
+      _excluded.clear();
     }
     await stop();
     await remember(null);
@@ -217,6 +228,7 @@ class FootFinder implements FootConnector {
       side: side,
     );
     await find();
+    return true;
   }
 
   /// Why the board at [address] with calibration [calibrationId] is not

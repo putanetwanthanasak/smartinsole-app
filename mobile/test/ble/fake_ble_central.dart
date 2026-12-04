@@ -34,6 +34,10 @@ class FakeInsole {
   /// What `requestMtu` returns.
   int mtu;
   bool advertising;
+
+  /// How long a control write takes to be acknowledged (a real STOP write
+  /// takes a while; the re-pair sheet test needs that window).
+  Duration controlWriteDelay = Duration.zero;
   bool hasService;
   int rssi;
   String calibrationJson;
@@ -244,6 +248,9 @@ class FakeLink implements BleLink {
     );
     _checkOpen();
     if (uuid != BleUuids.control) return;
+    if (insole.controlWriteDelay > Duration.zero) {
+      await Future<void>.delayed(insole.controlWriteDelay);
+    }
     writes.add(value);
     // Like the simulator, a START takes effect before the write is
     // acknowledged, so [onWrite] can deliver this session's first packet

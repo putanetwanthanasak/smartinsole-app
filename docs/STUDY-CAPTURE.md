@@ -42,6 +42,12 @@ Built in S4C (`docs/reports/027-flutter-capture.md`). Code:
    (about 1 min). The previous participant's session is exported and its
    laptop copy passed `load_capture.py check` (see "Export"); do not start
    a new participant before that.
+   **Battery (once, on the study Note 10; S10b, BACKLOG 83):** Settings ›
+   Apps › SmartInsole › Battery › **Unrestricted**. Otherwise Android's
+   adaptive battery and deep doze can hold the daily foot-check reminder
+   for hours (seen 2 Dec: due 16:22, shown 22:20). Volunteers use this
+   phone, not their own, so this is set once by the research team; check
+   it is still Unrestricted after any phone update.
 1. Phone charged. Sound on, media volume up: the cues play on the media
    stream, so they still sound in silent mode. Do Not Disturb off.
 2. Both insoles charged to **at least 80 %**. The pre-check blocks
@@ -206,10 +212,14 @@ before 2026-11-12, the study start (SR checklist):
    both "temperature rows" lines read 0.
 
 What it deletes: every alert **without** a capture stamp, every
-temperature reading, daily summary and foot check, and the files in the
-foot-photo folder. What it never deletes: alerts with a capture stamp
-(study data: they go only with their session, through *Delete from
-phone*), the capture session folders, and the export folder.
+temperature reading, daily summary and foot check, every quiet-standing
+baseline, and the files in the foot-photo folder. What it never deletes:
+alerts with a capture stamp (study data: they go only with their session,
+through *Delete from phone*), the capture session folders, the export
+folder, and **any setting** (checked in S10b: it works on the database
+and the photo folder only): the board binding of both feet, the paused
+flag, sound, text size, the reminder and its time, and the greeting name
+all stay.
 
 Why an in-app action and not adb: the study phone runs the release build,
 which is not debuggable, so `adb shell run-as` cannot reach the app's
@@ -245,6 +255,16 @@ database. (On a debug build the equivalent is
    protocol asks for two copies).
 5. Only then: in the app, Summary → **Delete from phone**. It asks twice,
    and only works after an export.
+6. **Between participants (S10b, user decision 2026-12-05):** only after
+   steps 1–5 (export, `load_capture.py check` PASS, backup, delete),
+   run *Clear app database (test data)* as in "Clearing test data"
+   below (disconnect both insoles first, restart the app after). It
+   removes the previous participant's untagged alerts, temperature
+   readings, daily summaries, foot checks, photos and quiet-standing
+   baselines, so the next participant records a new baseline (Researcher
+   › "บันทึกค่ายืนนิ่ง 30 วินาที") before their capture. Then in Settings
+   change **ชื่อที่ใช้ทักทาย** if it shows the previous participant's name:
+   the clear does not touch settings.
 
 ## What the checks say
 

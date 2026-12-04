@@ -173,13 +173,18 @@ class _RefusedSheet extends StatelessWidget {
   }
 }
 
-enum _RepairPhase { confirm, started }
+enum _RepairPhase { confirm, clearing, searching, bluetoothOff }
 
 /// "จับคู่ใหม่" for one foot (S10b, BACKLOG 80; the TARE sheet pattern,
 /// draft copy). Forgets the foot's board, finds one again, and shows the
 /// board it bound (calibration id and address) so the researcher checks
 /// it is the study's board; "ไม่ใช่แผ่นนี้" skips it and finds again.
 /// Turn every other insole of this foot off first. Not during a capture.
+///
+/// A board is shown as found only after [FootFinder.repair] has cleared
+/// the old binding ([_RepairPhase.searching]): while it is still stopping
+/// the old link the store holds the old address, which must never read
+/// as found (spec review, report 046 §7).
 class RepairSheet extends ConsumerStatefulWidget {
   const RepairSheet({super.key, required this.side});
 
@@ -194,62 +199,86 @@ class _RepairSheetState extends ConsumerState<RepairSheet> {
 
   FootSide get side => widget.side;
 
-  Future<void> _repair({String? notThis}) async {
-    setState(() => _phase = _RepairPhase.started);
-    await ref.read(footFinderProvider(side)).repair(notThis: notThis);
+  Future<void> _repair({String? notThis, bool keepSkipped = false}) async {
+    setState(() => _phase = _RepairPhase.clearing);
+    final started = await ref
+        .read(footFinderProvider(side))
+        .repair(notThis: notThis, keepSkipped: keepSkipped);
+    if (!mounted) return;
+    setState(
+      () =>
+          _phase = started ? _RepairPhase.searching : _RepairPhase.bluetoothOff,
+    );
   }
+
+  Widget _searching(BuildContext context) => ConfirmSheet(
+    key: const ValueKey('repair-searching'),
+    title: 'กำลังค้นหาแผ่นรองเท้า${_foot(side)}…',
+    cancelLabel: 'ยกเลิก',
+    onCancel: () {
+      ref.read(footFinderProvider(side)).stop();
+      Navigator.pop(context);
+    },
+    child: Motion.reduced(context)
+        ? null
+        : const Center(
+            child: CircularProgressIndicator(color: AppColors.primary),
+          ),
+  );
 
   @override
   Widget build(BuildContext context) {
-    if (_phase == _RepairPhase.confirm) {
-      return ConfirmSheet(
-        key: const ValueKey('repair-sheet'),
-        title: 'จับคู่แผ่นรองเท้า${_foot(side)}ใหม่',
-        text:
-            'แอปจะลืมแผ่นรองเท้า${_foot(side)}ที่จับคู่ไว้ '
-            'แล้วค้นหาแผ่นใหม่',
-        steps: const [
-          'ปิดแผ่นรองเท้าข้างเดียวกันแผ่นอื่นทั้งหมด',
-          'เปิดแผ่นรองเท้าของงานวิจัย แล้ววางไว้ใกล้โทรศัพท์',
-          'กด "จับคู่ใหม่" แล้วตรวจรหัสแผ่นที่พบ',
-        ],
-        warning: 'อย่าทำระหว่างเก็บข้อมูลวิจัย',
-        cancelLabel: 'ยกเลิก',
-        confirmLabel: 'จับคู่ใหม่',
-        onConfirm: _repair,
-      );
+    switch (_phase) {
+      case _RepairPhase.confirm:
+        return ConfirmSheet(
+          key: const ValueKey('repair-sheet'),
+          title: 'จับคู่แผ่นรองเท้า${_foot(side)}ใหม่',
+          text:
+              'แอปจะลืมแผ่นรองเท้า${_foot(side)}ที่จับคู่ไว้ '
+              'แล้วค้นหาแผ่นใหม่',
+          steps: const [
+            'ปิดแผ่นรองเท้าข้างเดียวกันแผ่นอื่นทั้งหมด',
+            'เปิดแผ่นรองเท้าของงานวิจัย แล้ววางไว้ใกล้โทรศัพท์',
+            'กด "จับคู่ใหม่" แล้วตรวจรหัสแผ่นที่พบ',
+          ],
+          warning: 'อย่าทำระหว่างเก็บข้อมูลวิจัย',
+          cancelLabel: 'ยกเลิก',
+          confirmLabel: 'จับคู่ใหม่',
+          onConfirm: _repair,
+        );
+      case _RepairPhase.bluetoothOff:
+        return ConfirmSheet(
+          key: const ValueKey('repair-bluetooth-off'),
+          title: 'บลูทูธยังไม่พร้อม',
+          text:
+              'เปิดบลูทูธของโทรศัพท์ แล้วลองอีกครั้ง '
+              'แผ่นรองเท้า${_foot(side)}ที่จับคู่ไว้ยังไม่ถูกลบ',
+          cancelLabel: 'ปิด',
+          confirmLabel: 'ลองอีกครั้ง',
+          onConfirm: () => _repair(keepSkipped: true),
+        );
+      case _RepairPhase.clearing:
+        return _searching(context);
+      case _RepairPhase.searching:
+        break;
     }
     final finder = ref.watch(finderStateProvider(side)).value;
     final link = ref.watch(linkStateProvider(side)).value;
     final store = ref.watch(settingsStoreProvider);
     final address = store.boundInsole(side);
     final boardId = store.boundBoardId(side);
-    if (finder is FinderSearching || address == null) {
-      final ended = finder is FinderNotFound || finder is FinderWrongSide;
-      if (ended) {
-        return ConfirmSheet(
-          key: const ValueKey('repair-not-found'),
-          title: 'ไม่พบแผ่นรองเท้า${_foot(side)}',
-          text: 'ตรวจว่าแผ่นรองเท้าเปิดอยู่และอยู่ใกล้โทรศัพท์ แล้วลองอีกครั้ง',
-          cancelLabel: 'ปิด',
-          confirmLabel: 'ลองอีกครั้ง',
-          onConfirm: _repair,
-        );
-      }
+    if (finder is FinderNotFound || finder is FinderWrongSide) {
       return ConfirmSheet(
-        key: const ValueKey('repair-searching'),
-        title: 'กำลังค้นหาแผ่นรองเท้า${_foot(side)}…',
-        cancelLabel: 'ยกเลิก',
-        onCancel: () {
-          ref.read(footFinderProvider(side)).stop();
-          Navigator.pop(context);
-        },
-        child: Motion.reduced(context)
-            ? null
-            : const Center(
-                child: CircularProgressIndicator(color: AppColors.primary),
-              ),
+        key: const ValueKey('repair-not-found'),
+        title: 'ไม่พบแผ่นรองเท้า${_foot(side)}',
+        text: 'ตรวจว่าแผ่นรองเท้าเปิดอยู่และอยู่ใกล้โทรศัพท์ แล้วลองอีกครั้ง',
+        cancelLabel: 'ปิด',
+        confirmLabel: 'ลองอีกครั้ง',
+        onConfirm: () => _repair(keepSkipped: true),
       );
+    }
+    if (finder is FinderSearching || address == null) {
+      return _searching(context);
     }
     final streaming = link is LinkStreaming && link.deviceId == address;
     return ConfirmSheet(

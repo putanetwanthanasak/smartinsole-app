@@ -387,6 +387,30 @@ void main() {
         expect(rig.leftSource.state, isA<LinkStreaming>());
       });
     });
+
+    test('re-pair with Bluetooth off keeps the binding and says so', () {
+      fakeAsync((async) {
+        final rig = FinderRig(
+          async,
+          insoles: [leftBoard(calId: 'SI-L-01')],
+          bound: {FootSide.left: 'L1'},
+          boardIds: {FootSide.left: 'SI-L-01'},
+        );
+        rig.central.setAdapter(AdapterState.off);
+        rig.settle();
+        bool? started;
+        rig.left.repair().then((v) => started = v);
+        rig.settle(const Duration(seconds: 5));
+        expect(started, isFalse);
+        expect(rig.remembered[FootSide.left], 'L1');
+        expect(rig.boardIds[FootSide.left], 'SI-L-01');
+        expect(rig.left.state, isNot(isA<FinderSearching>()));
+        expect(
+          rig.logLines(),
+          contains(contains('re-pair: Bluetooth not ready')),
+        );
+      });
+    });
   });
 
   group('auto-reconnect and its record (BACKLOG 45)', () {
