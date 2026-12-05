@@ -6,6 +6,16 @@ workflow) and `docs/design/DESIGN-SPEC.md`. Wire format and thresholds:
 `docs/DATA-CONTRACT.md` and `docs/BLE-INTERFACE.md` win over everything else.
 Start each session with `/session <ID> [notes]` (`.claude/skills/session/SKILL.md`).
 
+## Frozen at 1.0.0+9 (user, final decision 2026-12-05)
+
+The study runs on release **1.0.0+9** (SHA-256 `07edaed3218345d752c07ecf2a7b190cc834148dfb6640d3c98baf2168b99bad`,
+commit 0e68400, report 046). **No more app builds** and no code changes to
+the app: not the expert text (thesis future work), not thresholds (they
+stay as shipped), not Model A. A problem found in SR is fixed in the
+firmware or the hardware, or recorded as a study limitation. The insoles
+are accepted against DATA-CONTRACT v1.7 Appendix C "Acceptance". Only the
+user can reopen the freeze.
+
 ## Ground rules
 
 - **Do not touch the web app** (`index.html`, `src/`, `css/`, `public/`, web

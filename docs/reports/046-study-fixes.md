@@ -1,9 +1,12 @@
-# 046 — S10b: final app fixes before the study build, release 1.0.0+8
+# 046 — S10b: final app fixes before the study build, release 1.0.0+9 (frozen)
 
-**Status: done; Note 10 checkpoint waiting on user (§6)**
-(2026-12-03, branch `work/s10b-study-fixes`, from main after PR #42).
-Plan approved 2026-12-02 with every recommended default (§8). Expert text
-changes are not in this build (they come as +9). No firmware was flashed;
+**Status: done. Ready to merge.** The Note 10 checkpoint ran on
+2026-12-05 (§6); its unchecked items moved to the SR checklist. **The app
+is frozen at 1.0.0+9** (user, final decision 2026-12-05, §8): SHA-256
+`07edaed3218345d752c07ecf2a7b190cc834148dfb6640d3c98baf2168b99bad`, built from commit 0e68400, installed on the study Note 10.
+(2026-12-03 to 05, branch `work/s10b-study-fixes`, from main after PR #42.)
+Plan approved 2026-12-02 with every recommended default. The expert text
+is not in any build (thesis future work). No firmware was flashed;
 `firmware/insole` comments only (item 8).
 
 ## 1. What changed
@@ -19,20 +22,25 @@ changes are not in this build (they come as +9). No firmware was flashed;
 | cf44970 | — | Goldens regenerated and reviewed (69 changed: dots, banner, finding, USB text); the Bound boards card moved after "ข้อมูลอุปกรณ์" (it pushed the baseline row out of a golden's lazy list); the Connection disconnect test now expects the binding to stay. |
 | bdf0bda | docs | DESIGN-SPEC §1, §7.1 (measured vs threshold), §10.2 (boards card, re-pair sheet, battery 255), §11.4, Appendix A, decision 36; STUDY-CAPTURE (binding, re-pair, SI- pre-check, sidecar keys); `mobile/CLAUDE.md`; BACKLOG 80, 82, 83, 85–87 updated, new 88–90; `pubspec` 1.0.0+8. |
 | 2a9e469 | — | Screenshots (this folder); `mobile/CLAUDE.md` disconnect line. |
+| 846a98a | review 1, 3 | Re-pair sheet: a board shows as found only after the old binding is cleared and a fresh search bound one; Bluetooth off keeps the binding and says so; DESIGN-SPEC §10.2; STUDY-CAPTURE battery Unrestricted and the between-participants clear. |
+| 6e5cde6 | checkpoint | §6 results (first pass); STUDY-CAPTURE step 0 greeting "อาสาสมัคร"; BACKLOG 91. |
+| 0e68400 | BACKLOG 91 | `BleHub` restarts the scan every 25 min while it is needed (Android downgrades a 30-min scan to opportunistic); `FakeBleCentral.downgradeAfter`; 2 tests; `pubspec` **1.0.0+9**; SESSIONS (+9 scan fix; battery 255 and the long-wait reconnect to SR). |
+| (this commit) | freeze | App frozen at +9: SESSIONS (no +10 row, SR freeze rule, SR items 18–20), PROGRESS, `mobile/CLAUDE.md`, STUDY-CAPTURE; DATA-CONTRACT v1.7 Appendix C "Acceptance"; BACKLOG 43 note, 91 resolved; this report. |
 
 ## 2. Verification
 
 | Check | Result |
 |---|---|
 | `flutter analyze` | no issues |
-| `flutter test` (goldens included) | 1161 passed (after the re-pair fix) |
+| `flutter test` (goldens included) | 1161 passed after the re-pair fix; **1163 passed** at 0e68400 (the two BACKLOG 91 tests; the refresh test fails without the fix, `LinkSearching`) |
 | `load_capture.py --selftest` | PASS |
 | Goldens reviewed | `my_feet_watch_100` (dots separated, ring under neighbours), `alert_detail_pressure_peak_100`, `foot_check_something_found` (no-photo step, no photo button) |
 | Emulator (Pixel, `MOCK=safe`, Dart MCP) | [My feet Safe banner](046-study-fixes/emu-my-feet-safe.png) one line each, unbroken words; [PEAK detail map](046-study-fixes/emu-alert-peak-map.png): the ring around the high MTH1 dot is drawn under the low MTH2–3 dot; [Researcher boards card](046-study-fixes/emu-researcher-boards.png) (locked with the mock, "ข้อมูลจำลอง"). No runtime errors. |
-| Release APK | 1.0.0+8, 93 835 225 bytes, SHA-256 `a4951c5be24d2ccfa77988e0cb6a1722511bd385f280541a131d085fbe7ebf8c`; `check_release_resources.sh`: both notification icons present. Built from 846a98a (the re-pair fix); later commits are docs only. An earlier +8 (`0f46d8b9…57f9`, before the fix) was never installed anywhere. (The build needed `JAVA_HOME=/snap/android-studio/current/jbr`; no JDK is on the PATH.) |
+| Release APK, **frozen study build** | **1.0.0+9**, 93 835 225 bytes, SHA-256 `07edaed3218345d752c07ecf2a7b190cc834148dfb6640d3c98baf2168b99bad`, built from 0e68400; `check_release_resources.sh`: both notification icons present. Installed 2026-12-05 07:27 with `adb install -r`: versionCode 9, `firstInstallTime` 2026-10-18 19:20:47 unchanged, the app's 49 external files byte-identical before and after. |
+| Release APK (superseded) | 1.0.0+8, 93 835 225 bytes, SHA-256 `a4951c5be24d2ccfa77988e0cb6a1722511bd385f280541a131d085fbe7ebf8c`; `check_release_resources.sh`: both notification icons present. Built from 846a98a (the re-pair fix); later commits are docs only. An earlier +8 (`0f46d8b9…57f9`, before the fix) was never installed anywhere. (The build needed `JAVA_HOME=/snap/android-studio/current/jbr`; no JDK is on the PATH.) |
 | `pio run` (firmware/insole, comments only) | buildcheck SUCCESS, native 28/28; the left/right envs stop at the pin-map `#error` guard by design |
 | Spec review | §7 |
-| Note 10 checkpoint | §6, **waiting on user** |
+| Note 10 checkpoint | §6: run 2026-12-05; open items moved to SR |
 
 ### Dots: before and after (item 3)
 
@@ -225,7 +233,7 @@ From `GaitEstimator` and `shared/model_input.json`:
   `model.minConfidence` (0.60, `thresholds.json`) the rule-based result is
   shown instead, and the gait note uses only a fresh model result ≥ 0.60.
 
-## 6. Note 10 checkpoint — **waiting on user**
+## 6. Note 10 checkpoint (run 2026-12-05; open items moved to SR)
 
 Before installing: plug in the Note 10, unlock, allow USB debugging. I
 record Diagnostics › Storage counts and `firstInstallTime`, then install
@@ -292,8 +300,8 @@ Screenshots are kept outside the repo; board addresses are not quoted.
 | 6 | **PASS** | Same PRESSURE alert as the before shot (ring "โคนนิ้วก้อยซ้าย"): dots 7 / 10 / 12, ring under the low neighbour, which now sits clear of the high dot; no-data dots readable. My feet › Pressure (left live, right no data): dots, dashed no-data dots and the top-3 row dot readable at font 1.3. Comparison image sent to the user. |
 | 7 | **Finding PASS; Safe banner waiting** | At "ใหญ่มาก" × phone 1.3: list and detail title "พบสิ่งที่ควรให้ / แพทย์ดู", no lone "ดู", no word split. The Safe banner needs both feet streaming; the right board was off (below). Text size set back to "ปกติ". Minor: the list's "ควรทำ … ภายใน 1–2 / วัน" leaves "วัน" alone on the last line (not a word split). |
 | 8 | **PASS** | "ไม่ถ่ายรูป ตอบคำถามอย่างเดียว", redness "มี / ไม่แน่ใจ", others "ไม่มี": step 4 "ไปพบแพทย์หรือพยาบาลภายใน 1–2 วัน", no "ดูรูปที่บันทึกไว้"; Alerts list "ควรทำ: ไปพบแพทย์หรือพยาบาลภายใน 1–2 วัน". (One test FOOT_CHECK_FINDING at 07:03 is now on the phone; the between-participants clear removes it.) |
-| 9 | **Waiting on user** | At 06:51 and 06:53 `dumpsys deviceidle whitelist` did not list the app (Samsung's "Unrestricted" puts it there). The user reports it set; re-check. |
-| 10 | Waiting on user | Optional. |
+| 9 | **PASS** (07:42) | `dumpsys deviceidle whitelist` lists `user,th.ac.kmutt.smartinsole` after the user set Unrestricted (it did not at 06:51 and 06:53). |
+| 10 | **Moved to SR** (item 20) | Needs the app closed for a whole day; it was opened on 2026-12-05. |
 
 **Stuck reconnect scan (new, blocks the study start).** At app start
 (02:51) both boards were off; the app started its reconnect scan and kept
@@ -306,16 +314,39 @@ back did not restart it; turning the phone's Bluetooth off and on did
 (right streaming 06:50:39, "auto-reconnect #1 → streaming after 14377.1
 s"). Study impact: if the app is opened before the insoles are switched
 on and they come on more than 30 min later, they never reconnect on their
-own. Fix (small): restart the reconnect scan before Android's 30-min
-limit (e.g. every 25 min) while a bound foot is still searching, with a
-fake-clock test. Needs a new build (decision: rebuilt +8 or +9).
+own. Fixed in build 1.0.0+9 (BACKLOG 91, commit 0e68400; next section).
 
-**Phone sound (STUDY-CAPTURE step 0):** at 06:51 and 07:05 the phone was
-in vibrate mode with the notification stream muted and media volume 0;
-the user reports it fixed; re-check before any sounded alert.
+### After installing 1.0.0+9 (2026-12-05 07:27–07:47)
 
-**Greeting:** at 07:00 Home still read "สวัสดี คุณม่อน"; the user is
-setting "อาสาสมัคร".
+- **Item 2, reconnect on its own: PASS at app start.** After the install
+  the left (SIM-L-001) reconnected at app start; the right (SIM-R-001),
+  whose board had stopped advertising after its USB trouble, connected
+  2 s after its reset at 07:27:56, with no tap.
+- **Item 2, the 30-min case: not shown on the phone; moved to SR item
+  18.** The right board was held in reset over USB from 07:30:21 (EN low
+  via RTS) with the app in the background and the phone locked, to be
+  released at 08:10:21, 40 min after the app's scan began. The user
+  stopped the test at 07:46 (app freeze decision); the board was released
+  at 07:46:40 and a central connected within 2 s, but the scan was then
+  only about 16 min old, so this does not show the 25-min refresh. Battery
+  optimisation during the test: normal until about 07:41, then
+  Unrestricted (the user set it during the test, not after). The app came
+  to the foreground twice while the board was off (07:37:20–07:38:15 and
+  07:41:26–07:41:43); going to the foreground does not restart the scan
+  (seen at 06:50 on +8). The fake-clock test (0e68400) is the evidence for
+  the fix until SR item 18 runs.
+- **Item 7, Safe banner: moved to SR item 19.** It needs both feet
+  streaming and safe; the test above held the right board off until the
+  freeze. The finding title at "ใหญ่มาก" ("พบสิ่งที่ควรให้ / แพทย์ดู")
+  was accepted by the user as it is.
+- **Item 5 (battery 255): moved to SR item 17** (user): it needs a real
+  board on USB power with no battery.
+- **Phone settings (STUDY-CAPTURE step 0):** battery Unrestricted
+  confirmed at 07:42 (item 9). **Sound was still not on at 07:42**:
+  vibrate mode, notification stream muted at volume 0; the user reports
+  it set afterwards; SR checklist item 2 checks it with a heard alert.
+  Greeting "อาสาสมัคร": set by the user at about 07:41 (not re-read by
+  me).
 
 ## 7. Spec review
 
@@ -344,18 +375,43 @@ Spec gaps the reviewer listed: now in §10.2: a board is bound when found (closi
    step 0). No code change.
 3. **BACKLOG 88 / 89:** the user confirms 6 FSRs per foot and runs the
    1 kΩ bench test at 75 and 200 kPa when an FSR is wired.
+4. **BACKLOG 91:** fixed as build **1.0.0+9** (+8 was already on the
+   study phone), scan restarts within Android's limits, with a test that
+   simulates the 30-min downgrade.
+5. **Item 7:** the large-text finding title "พบสิ่งที่ควรให้ / แพทย์ดู"
+   breaks between words: accepted.
+6. **App freeze (final):** the app is frozen at **1.0.0+9**. No more
+   builds, including the planned +10: the medical expert's text feedback
+   goes into the thesis as future work. Any problem found in SR is fixed
+   in the firmware or the hardware, or recorded as a study limitation;
+   thresholds stay as shipped. Recorded in SESSIONS (SR), PROGRESS,
+   `mobile/CLAUDE.md` and STUDY-CAPTURE.
+7. **Insole acceptance:** DATA-CONTRACT v1.7 Appendix C is the acceptance
+   spec: an insole is ready when `tools/board_check/compare.py` reports no
+   mismatches and Diagnostics shows "N 6 · temperature v2, 6 sites ·
+   rejects 0" for that foot (new "Acceptance" subsection, history row
+   1.7 addendum).
+8. **Unchecked phone items to SR:** battery 255 (SR 17), the long-wait
+   reconnect (SR 18), the Safe banner at large text (SR 19), the reminder
+   timing (SR 20).
 
 ## 9. Leftovers and next session
 
-- +9: expert text changes (Appendix A), out of scope here.
-- BACKLOG 84 (group header icon) after the study.
-- Stuck reconnect scan (§6 results): fix and rebuild before the study.
-- Checkpoint items 2 (auto-reconnect), 5 (real board on USB), 7 (Safe
-  banner, both feet), 9 and 10 still open.
+- No next app session: the app is frozen at 1.0.0+9. Next is SR with the
+  real boards (SESSIONS §3 SR, checklist items 1–20), the insoles accepted
+  against Appendix C "Acceptance".
+- A Model A trained after data collection would need a new build; under
+  the freeze it is not added to the app unless the user reopens it
+  (PROGRESS).
+- BACKLOG 84 (group header icon) after the study (no build).
+- One test FOOT_CHECK_FINDING (07:03, item 8) and the re-pair are on the
+  study phone; the between-participants clear (STUDY-CAPTURE Export step
+  6) or the SR pre-study clear removes the finding.
 
 ## 10. Build numbers on the study phone
 
 | Build | Session | SHA-256 |
 |---|---|---|
 | 1.0.0+7 | S11-2 | `3fc6e5673fe18ce52970637df8fecfd5a2ae1d01e8fd1f2f8790b1e2d1bd0081` |
-| **1.0.0+8** | **S10b** | `a4951c5be24d2ccfa77988e0cb6a1722511bd385f280541a131d085fbe7ebf8c` (not yet installed) |
+| 1.0.0+8 | S10b | `a4951c5be24d2ccfa77988e0cb6a1722511bd385f280541a131d085fbe7ebf8c` (installed 2026-12-05 02:50, replaced at 07:27) |
+| **1.0.0+9** | **S10b, frozen study build** | `07edaed3218345d752c07ecf2a7b190cc834148dfb6640d3c98baf2168b99bad` (commit 0e68400; installed 2026-12-05 07:27) |

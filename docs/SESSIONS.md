@@ -36,8 +36,7 @@
 | FW-1 | ◐ Step a merged: our firmware for the real boards (`firmware/insole/`), right-board sensor findings; waits for the hardware team's pin map | PR #39 · report 043 (in progress) |
 | S11-1 | ✅ 6 sites per foot (6 FSR + 6 NTC, v1.6 indexes 0–5): data path, DATA-CONTRACT v1.7, simulator and FW-1 at 6 + 6, laptop tools, Appendix C drift test; both simulators reflashed and checked live | PR #40 · report 044 |
 | S11-2 | ⏳ 6 sites per foot: UI, docs, release 1.0.0+7, Note 10 checkpoint (with the S10 phone checks) | this PR · report 045 |
-| S10b | ⏳ Study fixes: battery-255 "USB" / `SI-` capture guard, board binding (BACKLOG 80), dots, line breaks, no-photo finding; build 1.0.0+8, then **1.0.0+9 = the reconnect scan fix** (BACKLOG 91, found at its Note 10 checkpoint). Expert text moved to +10 | PR #43 · report 046 |
-| Expert text | ⏳ the medical expert's wording (Appendix A), build **1.0.0+10** | — |
+| S10b | ⏳ Study fixes: battery-255 "USB" / `SI-` capture guard, board binding (BACKLOG 80), dots, line breaks, no-photo finding; build 1.0.0+8, then **1.0.0+9 = the reconnect scan fix** (BACKLOG 91, found at its Note 10 checkpoint). **App frozen at 1.0.0+9** (user, 2026-12-05) | PR #43 · report 046 |
 | SR | ⏳ with the real boards once their firmware passes (checklist in §3 SR); SR-1 done | — |
 | Study | ⏳ waits for IRB approval (second round in review since 2026-11-09; no fixed date) | — |
 
@@ -201,7 +200,6 @@ Additional info: [optional]
 | 26 Nov | S11-1 | Claude Code + user | 6 FSR + 6 NTC: data path, contract v1.7, firmware, tools | `work/six-sites` |
 | after S11-1 | S11-2 | Claude Code + user | 6 FSR + 6 NTC: UI, docs, release 1.0.0+7 | `work/six-sites-ui` |
 | after S11 | S10b | Claude Code | Study fixes, builds 1.0.0+8 and +9 (scan fix) | `work/s10b-study-fixes` |
-| after S10b | Expert text | Claude Code | Expert text fixes, build 1.0.0+10 | `work/flutter-expert-text` |
 
 ---
 
@@ -310,7 +308,8 @@ Additional info: [optional]
 
 ### SR — Study readiness (new, decided 2026-10-21)
 - **Requires:** S4C, S5, S6A, S7, S6B merged; real boards from Phumirapee (fall back to the simulator if not ready).
-- **Do:** run the full protocol from proposal doc 03 end to end on the phone (about 75 minutes): device checklist, calibration, 5 trials, warm-compress alert check, the 3 usability tasks, export. Confirm the alert text the volunteers will see is the version the medical expert reviewed. Install the final build.
+- **App freeze (user, final decision 2026-12-05):** the app is frozen at **1.0.0+9** (SHA-256 `07edaed3218345d752c07ecf2a7b190cc834148dfb6640d3c98baf2168b99bad`, built from commit 0e68400, report 046). No more app builds. Any problem found in SR is fixed in the firmware or the hardware, or recorded as a study limitation; **thresholds stay as shipped**. Where this section says "adjust `thresholds.json`", record the finding as a limitation instead. The insoles are accepted against DATA-CONTRACT v1.7 Appendix C, "Acceptance": `tools/board_check/compare.py` passes with no mismatches and Diagnostics shows "N 6 · temperature v2, 6 sites · rejects 0" for each foot.
+- **Do:** run the full protocol from proposal doc 03 end to end on the phone (about 75 minutes): device checklist, calibration, 5 trials, warm-compress alert check, the 3 usability tasks, export. The alert text is the draft of the frozen build 1.0.0+9 (the expert's feedback is thesis future work). The final build is 1.0.0+9, already installed.
 - **Verify (user runs it, sends results):** all trial files complete at 50 Hz with no unexplained gaps; alerts appear with times recorded; nothing on the phone needs the laptop.
 - **First, on the first real-board connection (added in S8D, user decision 2026-10-29):** on Researcher › Diagnostics, each foot must show N = 6 (from its calibration), "temperature v2, 6 sites" and 0 rejects (v1.7 since S11). If not, **stop** and compare the boards' packets and calibration JSON against DATA-CONTRACT v1.7 Appendix C before anything else: the app refuses N ≠ 6, the old 12-byte temperature packet and any temperature packet that is not 26 bytes with count 6, by design.
 - **Also check with the real boards (added in S7):**
@@ -368,9 +367,10 @@ boards unless noted; record each result in the SR report.
     BACKLOG 45, 52, 72): gaps, steps, smoothness, battery; resets with the
     screen off; a foot alert after 1, 5 and 15 min of screen off; the
     auto-reconnect scanning cost with one board off for a long time.
-13. **Medical text** (BACKLOG 43, Appendix A): the alert text on the phone
-    is the version the medical expert reviewed (build 1.0.0+10);
-    the PTI source for 80 kPa·s is settled.
+13. **Medical text** (BACKLOG 43, Appendix A): the phone shows the draft
+    text of the frozen build 1.0.0+9. The medical expert's feedback is not
+    put into the app (user, 2026-12-05): it goes into the thesis as future
+    work, and the study records that volunteers saw the draft text.
 14. **Thai text on the Samsung font** (S10): Home, one alert detail with
     site names and My feet show no boxes or missing glyphs.
 15. **Export** after every rehearsal participant and `load_capture.py
@@ -384,9 +384,17 @@ boards unless noted; record each result in the SR report.
     Connection show "USB", not "255%"; Research capture with a `TEST-`
     code passes the pre-check, an `SI-` code is refused with "no battery
     (USB power) …". Go back without starting.
-18. **Reconnect after a long wait (BACKLOG 91, build +9):** open the app
-    with both boards off, switch them on more than 30 min later: both
-    reconnect on their own; Diagnostics shows "scan refresh" lines.
+18. **Reconnect after a long wait (BACKLOG 91, build +9; S10b checkpoint
+    item 2, stopped early on 2026-12-05):** open the app with both boards
+    off, switch them on more than 30 min later: both reconnect on their
+    own; Diagnostics shows "scan refresh: restarting after 25 min" lines.
+19. **Large text, Safe banner (S10b checkpoint item 7):** with both feet
+    streaming and safe, My feet at "ใหญ่มาก" with the phone font at 1.3:
+    the Safe banner has no word split ("เกินไป" whole, BACKLOG 82). Set
+    the text size back afterwards.
+20. **Reminder timing (S10b checkpoint item 10, BACKLOG 83):** with the
+    app's battery Unrestricted, leave the app closed for a whole day and
+    note when the foot-check reminder arrives against its set time.
 
 ### S8A — Gait screen
 - **Do:** PAI, CoP, step count, label "estimate, not a diagnosis", animations. `GaitClassifier` interface with a rule-based implementation and a TFLite implementation in an isolate per DATA-CONTRACT §7: loads `assets/models/model_a.tflite` + `normalization.json` when present, input `[1,100,24]` (2 s window, 1 s stride, channel order §7.1, units as in S4C), outputs `gait_probs` [1,5] and `gait_embedding` [1,32]; falls back to the rules when the model is missing or confidence < 0.60. Prove the slot with a dummy model of the right shapes generated by a committed Python script (untrained weights): loads, channel order correct, inference ≤ 100 ms on the Note 10. Swapping in the real model after data collection (late Nov) must need only the two asset files. Model B stays out of scope (S7 rules give the status level).
@@ -485,7 +493,7 @@ boards unless noted; record each result in the SR report.
   - **pressure sensors are now round thin-film FSRs, a generic FSR 402-style part from a local shop, not Interlink (user, 2026-12-02):** replace the "Velostat" wording in the living docs and code comments (DATA-CONTRACT incl. Appendix C, BLE-INTERFACE, FLUTTER-PLAN, DESIGN-SPEC, SESSIONS, BACKLOG, PROGRESS, `shared/sensor_layout.json` together with `mobile/lib/config/foot_layout.dart`, `ble_protocol.dart`, `firmware/insole/` comments, `tools/calibration/cal_trial.py`); reports 043–045 stay as written (history). Keep `appendix_c_test.dart` passing;
   - **FSR range check (report section):** the FSR 402 datasheet is only a first estimate (the part is generic; first estimate 20 N on Ø 12.7 mm ≈ 158 kPa, below `alertKpa` 200). For our circuit (pull-down from the hardware team, 1 kΩ until told otherwise; C3 ADC about 2.45 V usable; option B, report 043 §3) give the voltage and ADC counts at 10, 75, 200 and 400 kPa; compare a smaller-area FSR (e.g. FSR 400) and other pull-down values; say whether DATA-CONTRACT §5.1's `a·R^b` fits an FSR 402 curve. Then the bench result (report 043 §8, FW-1 next steps) replaces the estimate. No threshold change without the user;
   - release **1.0.0+8** (S11 is +7), `tool/check_release_resources.sh`, short Note 10 check.
-  - **Changed 2026-12-05 (user):** the expert text is not in S10b; it comes later as build **1.0.0+10**. The Note 10 checkpoint found BACKLOG 91 (a reconnect scan older than 30 min never finds a board), fixed in S10b as build **1.0.0+9** (+8 was already on the study phone). Battery 255 on the phone moves to the SR checklist (a real board on USB; the simulators never report 255).
+  - **Changed 2026-12-05 (user):** the expert text is not in S10b and no build after S10b brings it: **the app is frozen at 1.0.0+9** (final decision; the expert's feedback goes into the thesis as future work). The Note 10 checkpoint found BACKLOG 91 (a reconnect scan older than 30 min never finds a board), fixed in S10b as build **1.0.0+9** (+8 was already on the study phone). Battery 255 on the phone moves to the SR checklist (a real board on USB; the simulators never report 255).
 - **Done when:** the phone shows the reviewed text, a USB-powered board reads "USB" and cannot start an `SI-` capture, and BACKLOG 80 is closed as decided.
 
 ---

@@ -11,6 +11,14 @@ session, stop and reschedule that participant inside the IRB window
 Built in S4C (`docs/reports/027-flutter-capture.md`). Code:
 `mobile/lib/capture/`. Tools: `tools/capture/`.
 
+**Study build: 1.0.0+9, frozen** (user, final decision 2026-12-05; report
+046). Check Settings › เกี่ยวกับแอป reads "1.0.0+9" before each
+participant. SHA-256 of the installed APK: `07edaed3218345d752c07ecf2a7b190cc834148dfb6640d3c98baf2168b99bad`
+(commit 0e68400). There will be no other build: the alert and advice text
+is the draft text, and the thresholds are as shipped. Each insole is
+accepted for the study against DATA-CONTRACT v1.7 Appendix C
+"Acceptance" before its first participant.
+
 ## IRB rules the app enforces
 
 - **Subject codes only.** The code field accepts `SI-001` to `SI-999`

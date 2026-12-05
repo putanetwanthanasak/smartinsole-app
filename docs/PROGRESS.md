@@ -207,8 +207,23 @@ is its report in `docs/reports/` (019 onward). In short:
 | S10 | Wrap-up before SR: one sound per cause, app name and icons, large-text and Thai line-break fixes, BACKLOG sort, SR checklist | 041 |
 | SR-1, FW-1 | The real right board checked from the laptop (self-test sketch, no BLE); our firmware for the real boards (`firmware/insole/`, waits for the pin map) | 042, 043 |
 | S11 | 6 sites per foot (DATA-CONTRACT v1.7: v1.6 sites 0–5, a pressure sensor (thin-film FSR since 2026-12-02) and an NTC at each; the insoles keep 8 pads): data path, firmware, tools, Appendix C with a drift test; UI at 6 sites, release 1.0.0+7 | 044, 045 |
+| S10b | Study fixes: battery 255 "USB" and the `SI-` guard, board binding and re-pair, dots 7/10/12, Thai line breaks, no-photo finding; Note 10 checkpoint found a stuck reconnect scan (BACKLOG 91), fixed; **release 1.0.0+9, the frozen study build** | 046 |
 
-**Where it stands (2026-11-27):** every screen is built and runs with
+**App frozen at 1.0.0+9 (user, final decision 2026-12-05).** The study
+runs on build 1.0.0+9 (SHA-256 `07edaed3218345d752c07ecf2a7b190cc834148dfb6640d3c98baf2168b99bad`, built from commit
+0e68400, installed on the study Note 10 with `adb install -r`; report
+046). No more app builds: the medical expert's text feedback goes into the
+thesis as future work, so volunteers see the draft text (DESIGN-SPEC
+Appendix A). Any problem found in SR is fixed in the firmware or the
+hardware, or recorded as a study limitation; thresholds stay as shipped.
+The insoles are accepted against DATA-CONTRACT v1.7 Appendix C
+"Acceptance" (`tools/board_check/compare.py` with no mismatches, and
+"N 6 · temperature v2, 6 sites · rejects 0" on Diagnostics for each foot).
+A Model A trained after data collection is not added to the app (the
+release slot stays empty; the rules run), unless the user reopens the
+freeze.
+
+**Earlier state (2026-11-27):** every screen is built and runs with
 both simulator boards at 6 + 6 (S11). Before the study: S10b (the medical
 expert's text fixes, the no-battery "USB" guard, BACKLOG 80, build +8),
 the real boards' firmware (FW-1 or the hardware team's, to v1.7) and SR

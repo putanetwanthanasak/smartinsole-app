@@ -1167,6 +1167,8 @@ too strict.
 
 ## 43. The PTI threshold's source does not confirm 80 kPa·s **(found in S6B, deadline 2026-11-05)** — OPEN — user action before the medical review (5 Nov)
 
+**App freeze (user, 2026-12-05):** the app is frozen at 1.0.0+9; the medical expert's text feedback is not put into the app but goes into the thesis as future work. Volunteers see the draft text. The PTI source question stays for the thesis.
+
 The alert detail shows "ที่มาของเกณฑ์" from `shared/thresholds.json`
 `sources` (S6B), copied word for word from DATA-CONTRACT §8.3. For
 `PRESSURE_PTI` that is "Waaijman et al. (2014)", but that paper does not
@@ -2085,7 +2087,7 @@ never touches settings (binding, sound, name…). The greeting name stays
 STUDY-CAPTURE step 0).
 
 
-## 91. A reconnect scan that runs longer than 30 min never finds a board that comes on later **(found at the S10b Note 10 checkpoint, report 046 §6, 2026-12-05)** — OPEN — fix before the study
+## 91. A reconnect scan that runs longer than 30 min never finds a board that comes on later **(found at the S10b Note 10 checkpoint, report 046 §6, 2026-12-05)** — RESOLVED in S10b, build 1.0.0+9 (report 046); the on-phone long-wait check moves to SR checklist item 18
 
 The app was started at 02:51 with both boards off. Its reconnect scan
 kept running, unchanged, for 4 h. At 06:48 the bound right board was on
@@ -2100,3 +2102,13 @@ with no message. Fix: restart the shared scan before 30 min (for
 example every 25 min) while a bound foot is still searching; fake-clock
 test. Until fixed: switch the insoles on before opening the app, or
 toggle Bluetooth.
+
+**Fix (S10b, commit 0e68400, build 1.0.0+9):** `BleHub` restarts the
+shared scan every 25 min (`scanRefreshAfter`) while any owner still needs
+it, through the same start limiter (at most 4 starts per 30 s, always
+filtered by the service UUID); it stays stopped once no foot searches.
+`FakeBleCentral.downgradeAfter` reproduces Android's 30-min downgrade; the
+test with a board switched on 4 h later fails without the refresh
+(`LinkSearching`) and passes with it. On the Note 10 the long-wait check
+was stopped by the user after 16 min (2026-12-05), before it could show
+the 30-min case: SR checklist item 18.

@@ -951,6 +951,23 @@ The same, spaced out for reading:
 0010  a8 0c 21 0c bc 0c 12 0c 00 00 00 00 00 00 00 00
 ```
 
+
+### Acceptance: when an insole is ready for the study (user, 2026-12-05)
+
+This appendix is the acceptance spec for the insoles. The app is frozen at
+build 1.0.0+9 and its thresholds stay as shipped, so the insoles are made
+to match the app, not the other way round. **An insole is ready** when
+both of these hold for it:
+
+1. `tools/board_check/compare.py` (run as in `tools/board_check/README.md`)
+   passes with **no mismatches**: its mismatch table is empty.
+2. On the study Note 10, Researcher › Diagnostics shows, for that foot,
+   **"N 6 · temperature v2, 6 sites · rejects 0"** (after at least one
+   temperature packet, 30 s).
+
+Each foot is accepted on its own. A problem found later in SR is fixed
+in the firmware or the hardware, or recorded as a study limitation.
+
 ---
 
 ## ประวัติการแก้ไข
@@ -973,3 +990,4 @@ The same, spaced out for reading:
 | 1.6 addendum | 2026-11-09 | SR-1 (this repo) | Appendix C item 4: the calibration JSON is sent compact (no spaces or newlines), at most 512 bytes (the GATT value limit; the Appendix C example is 594 bytes as printed, 478 compact). Found while preparing the first real-board check (report 042). For the hardware team. |
 | 1.6 addendum 2 | 2026-11-09 | FW-1 plan (this repo, user decisions) | §3.1 / §5.1: `fsr` and `offset_adc` are the divider voltage in 12-bit counts of 3.3 V (`mV × 4095 / 3300`), not the raw ADC code; the ESP32-C3 tops out at 2.5 V and sets flags bit0 there. §3.3: `battery_pct` 255 with `battery_mv` 0 = no battery (external power). §5.2: one IMU axis frame for both insoles (x toes, y left, z up), mapped per foot in firmware. |
 | 1.7 | 2026-11-25 | S11 (this repo, user decision) | 6 sites per foot, the v1.6 indexes 0–5 with their meaning; a pressure sensor (then called Velostat; a thin-film FSR since 2026-12-02) and an NTC at each site, NTC i next to FSR i; the insoles keep 8 pads, sites 6 (medial arch) and 7 (lateral heel) are no longer read and stay only as names for v1.6 data (§1, §3.1, `shared/sensor_layout.json` version 2). Sensor sample 24 bytes, packet 200 bytes at N = 6 (§2.2, §2.3, §3.1); temperature v2 generalized to `8 + 3 × count` bytes, count 6 = 26 bytes, checked length (12-byte v1 hint first), count, then quality (§3.2); the calibration JSON lists exactly 6 channels (§5.1); Model A input `[1, 100, 24]`, `model_input.json` version 3 (§7.1); Model B features over 6 sites (§7.3); load concentration over 6 zones, 40 % as set for 6 sensors (§8.2); heel = heel centre (§8.3.1, S8A addendum). Appendix C rewritten for the hardware team (8 pads stay, 6 read, avoid bridged mux pairs). Defined in this repo; not yet confirmed by the hardware team or the contract owner. |
+| 1.7 addendum | 2026-12-05 | S10b (this repo, user decision) | Appendix C becomes the acceptance spec for the insoles: an insole is ready when `tools/board_check/compare.py` reports no mismatches and Diagnostics shows "N 6 · temperature v2, 6 sites · rejects 0" for that foot. The app is frozen at 1.0.0+9; no format or threshold change. |
