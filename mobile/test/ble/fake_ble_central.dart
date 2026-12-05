@@ -80,6 +80,15 @@ class FakeBleCentral implements BleCentral {
   bool scanning = false;
   int scanStarts = 0;
 
+  /// The service UUID of every scan start, in order.
+  final scanFilters = <String>[];
+
+  /// Android's long-scan downgrade (BACKLOG 91): if set, a scan that has
+  /// run this long stops reporting anything until it is started again.
+  Duration? downgradeAfter;
+  bool downgraded = false;
+  Timer? _downgrade;
+
   /// Called on every write, before it is acknowledged (e.g. to deliver a
   /// notification while START is still in flight).
   void Function(FakeLink link, Uint8List value)? onWrite;
@@ -95,6 +104,8 @@ class FakeBleCentral implements BleCentral {
     if (s != AdapterState.on) {
       scanning = false;
       _adTimer?.cancel();
+      _downgrade?.cancel();
+      downgraded = false;
       for (final i in insoles.values) {
         i.link?.drop();
       }
@@ -104,7 +115,7 @@ class FakeBleCentral implements BleCentral {
 
   /// Emits one advertisement of every advertising insole, if scanning.
   void advertiseAll() {
-    if (!scanning) return;
+    if (!scanning || downgraded) return;
     for (final i in insoles.values) {
       if (i.advertising && i.link == null) _advertise(i);
     }
@@ -131,6 +142,11 @@ class FakeBleCentral implements BleCentral {
     if (adapterNow != AdapterState.on) throw const BleException('adapter off');
     scanning = true;
     scanStarts++;
+    scanFilters.add(serviceUuid);
+    downgraded = false;
+    _downgrade?.cancel();
+    final after = downgradeAfter;
+    if (after != null) _downgrade = Timer(after, () => downgraded = true);
     scheduleMicrotask(advertiseAll);
     // A real scan keeps reporting each advertising insole.
     _adTimer?.cancel();
@@ -141,6 +157,8 @@ class FakeBleCentral implements BleCentral {
   Future<void> stopScan() async {
     calls.add('stopScan');
     scanning = false;
+    downgraded = false;
+    _downgrade?.cancel();
     _adTimer?.cancel();
   }
 

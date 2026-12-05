@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:fake_async/fake_async.dart';
@@ -441,6 +442,69 @@ void main() {
             startsWith('auto-reconnect #1 → streaming after'),
           ]),
         );
+      });
+    });
+
+    test('BACKLOG 91: a bound board switched on hours after the app '
+        'started is still found, though Android downgrades a 30-min scan', () {
+      fakeAsync((async) {
+        final board = leftBoard()..advertising = false;
+        final rig = FinderRig(
+          async,
+          insoles: [board],
+          bound: {FootSide.left: 'L1'},
+        );
+        rig.central.downgradeAfter = const Duration(minutes: 30);
+        rig.left.autoConnect();
+        rig.settle(const Duration(hours: 4));
+        expect(rig.leftSource.state, isNot(isA<LinkStreaming>()));
+
+        // The board comes on 4 h later: found within one refresh period.
+        board.advertising = true;
+        rig.settle(BleHub.scanRefreshAfter + const Duration(seconds: 5));
+        expect(rig.leftSource.state, isA<LinkStreaming>());
+        expect(
+          rig.logLines(),
+          contains(startsWith('scan refresh: restarting after 25 min')),
+        );
+
+        // Every start is filtered by our service, and Android's limit of
+        // 5 starts per 30 s is never reached.
+        expect(rig.central.scanFilters, everyElement(BleUuids.service));
+        final starts = [
+          for (final e in rig.log.entries)
+            if (e.message == 'scan started') e.at,
+        ]..sort();
+        expect(starts.length, greaterThan(8));
+        for (var i = 0; i + BleHub.maxScanStarts < starts.length; i++) {
+          expect(
+            starts[i + BleHub.maxScanStarts].difference(starts[i]),
+            greaterThanOrEqualTo(BleHub.scanStartWindow),
+          );
+        }
+
+        // Streaming, nobody needs the scan: it stays stopped, no refresh.
+        final count = rig.central.scanStarts;
+        rig.settle(const Duration(hours: 2));
+        expect(rig.central.scanning, isFalse);
+        expect(rig.central.scanStarts, count);
+      });
+    });
+
+    test('without the refresh the downgraded scan never finds the board '
+        '(the fake reproduces the Note 10)', () {
+      fakeAsync((async) {
+        final board = leftBoard()..advertising = false;
+        final rig = FinderRig(async, insoles: [board]);
+        rig.central.downgradeAfter = const Duration(minutes: 30);
+        // Scan directly, never restarted: the 02:51 scan of report 046.
+        unawaited(rig.central.startScan(serviceUuid: BleUuids.service));
+        final seen = <String>[];
+        rig.central.sightings.listen((s) => seen.add(s.deviceId));
+        rig.settle(const Duration(minutes: 31));
+        board.advertising = true;
+        rig.settle(const Duration(minutes: 10));
+        expect(seen, isEmpty);
       });
     });
 
