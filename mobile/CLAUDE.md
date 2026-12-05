@@ -6,6 +6,16 @@ workflow) and `docs/design/DESIGN-SPEC.md`. Wire format and thresholds:
 `docs/DATA-CONTRACT.md` and `docs/BLE-INTERFACE.md` win over everything else.
 Start each session with `/session <ID> [notes]` (`.claude/skills/session/SKILL.md`).
 
+## Frozen at 1.0.0+9 (user, final decision 2026-12-05)
+
+The study runs on release **1.0.0+9** (SHA-256 `07edaed3218345d752c07ecf2a7b190cc834148dfb6640d3c98baf2168b99bad`,
+commit 0e68400, report 046). **No more app builds** and no code changes to
+the app: not the expert text (thesis future work), not thresholds (they
+stay as shipped), not Model A. A problem found in SR is fixed in the
+firmware or the hardware, or recorded as a study limitation. The insoles
+are accepted against DATA-CONTRACT v1.7 Appendix C "Acceptance". Only the
+user can reopen the freeze.
+
 ## Ground rules
 
 - **Do not touch the web app** (`index.html`, `src/`, `css/`, `public/`, web
@@ -363,13 +373,26 @@ site name or strand a short last word. `lib/text/thai_break.dart`
 - Retry waits and the debug screen's tick are timers; connection state and
   "last packet X s ago" are not latched by them (rule 2).
 - The user's Disconnect sends STOP and never reconnects; on Connection,
-  "ยกเลิกการเชื่อมต่อ" also forgets the remembered insole (S8B).
+  "ยกเลิกการเชื่อมต่อ" pauses the reconnect at start and keeps the
+  board bound (S10b; it forgot the insole from S8B to S10a).
 - Patients connect through `FootFinder` (`lib/ble/foot_finder.dart`, one
   per foot, on top of `BleDataSource.connectTo`; the connect sequence is
   unchanged). It remembers each foot's insole and reconnects it at app
   start, and logs every automatic reconnect (BACKLOG 45).
 - TARE and REBOOT go only through `InsoleCommands`, which refuses them
   while a research capture session is open (BACKLOG 21).
+
+- **Board binding (S10b, BACKLOG 80):** `FootFinder` keeps each foot on
+  one board: the address (`SettingsStore.boundInsole`) and calibration
+  `device_id` (`boundBoardId`) remembered at pairing. A bound foot tries
+  only its address; `BleDataSource.boardCheck` refuses a board whose
+  calibration id differs (`ProblemKind.otherBoard`, before START). An
+  address-only binding records its id at the next stream. The patient's
+  disconnect sets `insolePaused` (no reconnect at start, binding kept);
+  only Researcher's re-pair (`FootFinder.repair`) clears a binding.
+- **Battery 255** = no battery, USB power: show it with `batteryText`
+  ("USB"), test it with `isExternalPower` (`ble_protocol.dart`); never
+  print `batteryPct` directly.
 
 ## Theme rules
 

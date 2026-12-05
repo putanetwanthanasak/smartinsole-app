@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:convert';
+
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:smartinsole/ble/ble_central.dart';
@@ -7,9 +10,11 @@ import 'package:smartinsole/ble/ble_hub.dart';
 import 'package:smartinsole/ble/foot_connector.dart';
 import 'package:smartinsole/ble/foot_finder.dart';
 import 'package:smartinsole/ble/link_state.dart';
+import 'package:smartinsole/ble/ble_protocol.dart';
 import 'package:smartinsole/ble/packets.dart';
 
 import 'fake_ble_central.dart';
+import 'packet_builder.dart';
 
 /// Both feet's finders against a [FakeBleCentral], under fake time.
 class FinderRig {
@@ -17,7 +22,9 @@ class FinderRig {
     this.async, {
     List<FakeInsole> insoles = const [],
     this.bound = const {},
+    Map<FootSide, String> boardIds = const {},
   }) : central = FakeBleCentral(insoles: insoles) {
+    this.boardIds = {...boardIds};
     final clock = async.getClock(DateTime(2026, 10, 25, 9));
     now = clock.now;
     log = BleEventLog(now: now, capacity: 1000);
@@ -42,6 +49,16 @@ class FinderRig {
             remembered[side] = id;
           }
         },
+        recallBoard: () => this.boardIds[side],
+        rememberBoard: (id) async {
+          if (id == null) {
+            this.boardIds.remove(side);
+          } else {
+            this.boardIds[side] = id;
+          }
+        },
+        paused: () => paused.contains(side),
+        setPaused: (p) async => p ? paused.add(side) : paused.remove(side),
       );
     }
     settle();
@@ -51,6 +68,8 @@ class FinderRig {
   final FakeBleCentral central;
   final Map<FootSide, String> bound;
   late final Map<FootSide, String> remembered;
+  late final Map<FootSide, String> boardIds;
+  final paused = <FootSide>{};
   late final DateTime Function() now;
   late final BleEventLog log;
   late final BleHub hub;
@@ -76,8 +95,19 @@ class FinderRig {
   List<String> logLines() => [for (final e in log.entries) e.message];
 }
 
-FakeInsole leftBoard({String id = 'L1', int mtu = 247}) =>
-    FakeInsole(id: id, name: 'SMARTINSOLE-L', footSide: 0, mtu: mtu);
+FakeInsole leftBoard({String id = 'L1', int mtu = 247, String? calId}) =>
+    FakeInsole(
+      id: id,
+      name: 'SMARTINSOLE-L',
+      footSide: 0,
+      mtu: mtu,
+      calibrationJson: calId == null
+          ? null
+          : jsonEncode({
+              ...calibrationBlob(SensorLayout.fsrCount),
+              'device_id': calId,
+            }),
+    );
 
 FakeInsole rightBoard({String id = 'R1'}) =>
     FakeInsole(id: id, name: 'SMARTINSOLE-R', footSide: 1);
@@ -118,7 +148,7 @@ void main() {
           'trying R1',
           'R1 is the right insole; looking further',
           'trying L1',
-          "found this foot's insole L1",
+          "found this foot's insole L1 (calibration TEST-N6)",
         ]),
       );
       expect(rig.callsOn('R1'), isNot(contains(startWrite)));
@@ -241,7 +271,8 @@ void main() {
     });
   });
 
-  test('"ยกเลิกการเชื่อมต่อ" stops streaming and forgets the insole', () {
+  test('"ยกเลิกการเชื่อมต่อ" stops streaming; the board stays bound but '
+      'is not reconnected at start (S10b)', () {
     fakeAsync((async) {
       final rig = FinderRig(async, insoles: [leftBoard()]);
       rig.left.find();
@@ -250,8 +281,136 @@ void main() {
       rig.left.disconnect();
       rig.settle();
       expect(rig.leftSource.state, isA<LinkIdle>());
-      expect(rig.remembered, isEmpty);
+      expect(rig.remembered[FootSide.left], 'L1');
+      expect(rig.boardIds[FootSide.left], 'TEST-N6');
+      expect(rig.paused, {FootSide.left});
       expect(rig.callsOn('L1'), contains('write control 02'));
+      rig.left.autoConnect();
+      rig.settle(const Duration(seconds: 2));
+      expect(rig.leftSource.state, isA<LinkIdle>());
+      // Connecting again from Connection un-pauses it.
+      rig.left.find();
+      rig.settle(const Duration(seconds: 2));
+      expect(rig.leftSource.state, isA<LinkStreaming>());
+      expect(rig.paused, isEmpty);
+    });
+  });
+
+  // S10b, BACKLOG 80 (user decision: bind at pairing, re-pair in
+  // Researcher).
+  group('board binding', () {
+    test('pairing remembers the address and the calibration id', () {
+      fakeAsync((async) {
+        final rig = FinderRig(async, insoles: [leftBoard(calId: 'SI-L-01')]);
+        rig.left.find();
+        rig.settle(const Duration(seconds: 2));
+        expect(rig.remembered[FootSide.left], 'L1');
+        expect(rig.boardIds[FootSide.left], 'SI-L-01');
+      });
+    });
+
+    test('a bound foot never tries another board of the same foot', () {
+      fakeAsync((async) {
+        // SR-1's case: the bound board is off, a spare is in range.
+        final rig = FinderRig(
+          async,
+          insoles: [leftBoard(id: 'L2', calId: 'SPARE')],
+          bound: {FootSide.left: 'L1'},
+          boardIds: {FootSide.left: 'SI-L-01'},
+        );
+        rig.left.find();
+        rig.settle(FootFinder.defaultWindow + const Duration(seconds: 1));
+        expect(rig.left.state, isA<FinderNotFound>());
+        expect(rig.callsOn('L2'), isEmpty);
+        expect(rig.remembered[FootSide.left], 'L1');
+      });
+    });
+
+    test('the bound address with another calibration id is refused before '
+        'START', () {
+      fakeAsync((async) {
+        final rig = FinderRig(
+          async,
+          insoles: [leftBoard(calId: 'OTHER-01')],
+          bound: {FootSide.left: 'L1'},
+          boardIds: {FootSide.left: 'SI-L-01'},
+        );
+        rig.left.find();
+        rig.settle(const Duration(seconds: 3));
+        expect(rig.callsOn('L1'), isNot(contains(startWrite)));
+        expect(rig.leftSource.state, isNot(isA<LinkStreaming>()));
+        expect(
+          rig.logLines(),
+          contains(contains('bound to calibration SI-L-01')),
+        );
+        expect(rig.boardIds[FootSide.left], 'SI-L-01');
+      });
+    });
+
+    test('an address-only binding (before S10b) records its id when it '
+        'streams', () {
+      fakeAsync((async) {
+        final rig = FinderRig(
+          async,
+          insoles: [leftBoard(calId: 'SI-L-01')],
+          bound: {FootSide.left: 'L1'},
+        );
+        rig.left.autoConnect();
+        rig.settle(const Duration(seconds: 3));
+        expect(rig.leftSource.state, isA<LinkStreaming>());
+        expect(rig.boardIds[FootSide.left], 'SI-L-01');
+      });
+    });
+
+    test('re-pair forgets the old (unpowered) board and binds the one that '
+        'answers; "not this board" skips it', () {
+      fakeAsync((async) {
+        // S11-2's case: left bound to an old board that is switched off.
+        final rig = FinderRig(
+          async,
+          insoles: [
+            leftBoard(id: 'L2', calId: 'SPARE'),
+            leftBoard(id: 'L3', calId: 'SI-L-01'),
+          ],
+          bound: {FootSide.left: 'L-OLD'},
+          boardIds: {FootSide.left: 'OLD-01'},
+        );
+        rig.left.repair();
+        rig.settle(const Duration(seconds: 3));
+        expect(rig.remembered[FootSide.left], 'L2');
+        expect(rig.boardIds[FootSide.left], 'SPARE');
+        // The researcher sees "SPARE": not the study's board.
+        rig.left.repair(notThis: 'L2');
+        rig.settle(const Duration(seconds: 3));
+        expect(rig.remembered[FootSide.left], 'L3');
+        expect(rig.boardIds[FootSide.left], 'SI-L-01');
+        expect(rig.leftSource.state.deviceId, 'L3');
+        expect(rig.leftSource.state, isA<LinkStreaming>());
+      });
+    });
+
+    test('re-pair with Bluetooth off keeps the binding and says so', () {
+      fakeAsync((async) {
+        final rig = FinderRig(
+          async,
+          insoles: [leftBoard(calId: 'SI-L-01')],
+          bound: {FootSide.left: 'L1'},
+          boardIds: {FootSide.left: 'SI-L-01'},
+        );
+        rig.central.setAdapter(AdapterState.off);
+        rig.settle();
+        bool? started;
+        rig.left.repair().then((v) => started = v);
+        rig.settle(const Duration(seconds: 5));
+        expect(started, isFalse);
+        expect(rig.remembered[FootSide.left], 'L1');
+        expect(rig.boardIds[FootSide.left], 'SI-L-01');
+        expect(rig.left.state, isNot(isA<FinderSearching>()));
+        expect(
+          rig.logLines(),
+          contains(contains('re-pair: Bluetooth not ready')),
+        );
+      });
     });
   });
 
@@ -283,6 +442,69 @@ void main() {
             startsWith('auto-reconnect #1 → streaming after'),
           ]),
         );
+      });
+    });
+
+    test('BACKLOG 91: a bound board switched on hours after the app '
+        'started is still found, though Android downgrades a 30-min scan', () {
+      fakeAsync((async) {
+        final board = leftBoard()..advertising = false;
+        final rig = FinderRig(
+          async,
+          insoles: [board],
+          bound: {FootSide.left: 'L1'},
+        );
+        rig.central.downgradeAfter = const Duration(minutes: 30);
+        rig.left.autoConnect();
+        rig.settle(const Duration(hours: 4));
+        expect(rig.leftSource.state, isNot(isA<LinkStreaming>()));
+
+        // The board comes on 4 h later: found within one refresh period.
+        board.advertising = true;
+        rig.settle(BleHub.scanRefreshAfter + const Duration(seconds: 5));
+        expect(rig.leftSource.state, isA<LinkStreaming>());
+        expect(
+          rig.logLines(),
+          contains(startsWith('scan refresh: restarting after 25 min')),
+        );
+
+        // Every start is filtered by our service, and Android's limit of
+        // 5 starts per 30 s is never reached.
+        expect(rig.central.scanFilters, everyElement(BleUuids.service));
+        final starts = [
+          for (final e in rig.log.entries)
+            if (e.message == 'scan started') e.at,
+        ]..sort();
+        expect(starts.length, greaterThan(8));
+        for (var i = 0; i + BleHub.maxScanStarts < starts.length; i++) {
+          expect(
+            starts[i + BleHub.maxScanStarts].difference(starts[i]),
+            greaterThanOrEqualTo(BleHub.scanStartWindow),
+          );
+        }
+
+        // Streaming, nobody needs the scan: it stays stopped, no refresh.
+        final count = rig.central.scanStarts;
+        rig.settle(const Duration(hours: 2));
+        expect(rig.central.scanning, isFalse);
+        expect(rig.central.scanStarts, count);
+      });
+    });
+
+    test('without the refresh the downgraded scan never finds the board '
+        '(the fake reproduces the Note 10)', () {
+      fakeAsync((async) {
+        final board = leftBoard()..advertising = false;
+        final rig = FinderRig(async, insoles: [board]);
+        rig.central.downgradeAfter = const Duration(minutes: 30);
+        // Scan directly, never restarted: the 02:51 scan of report 046.
+        unawaited(rig.central.startScan(serviceUuid: BleUuids.service));
+        final seen = <String>[];
+        rig.central.sightings.listen((s) => seen.add(s.deviceId));
+        rig.settle(const Duration(minutes: 31));
+        board.advertising = true;
+        rig.settle(const Duration(minutes: 10));
+        expect(seen, isEmpty);
       });
     });
 

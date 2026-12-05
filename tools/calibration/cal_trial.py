@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Static-load trial of one Velostat sensor with a coin and a water bottle
+"""Static-load trial of one pressure sensor (thin-film FSR) with a coin and a water bottle
 (FW-1 report 043, "trial calibration"). Reads only the serial log that
 tools/board_check/serial_read.py is already writing; never opens the port.
 

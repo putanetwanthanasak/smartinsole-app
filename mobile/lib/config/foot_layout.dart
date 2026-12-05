@@ -208,7 +208,7 @@ const footLayout = FootLayout(
 );
 
 /// A v1.6 site that v1.7 no longer reads (DATA-CONTRACT v1.7 §3.1). Its
-/// Velostat pad stays in the insole, unread; it has no position on the
+/// pressure sensor stays in the insole, unread; it has no position on the
 /// app's map.
 class RetiredSite {
   const RetiredSite({

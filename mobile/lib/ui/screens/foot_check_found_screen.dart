@@ -64,6 +64,9 @@ class _FootCheckFoundScreenState extends ConsumerState<FootCheckFoundScreen> {
     final findings = check == null
         ? const <FootCheckQuestion>[]
         : findingsOf(check);
+    // Photos now (answer-only, or past 30 days: none). Until the check
+    // loads, none: no photo advice and no photo button (BACKLOG 86).
+    final hasPhotos = check?.photos.isNotEmpty ?? false;
     final careful = StatusColors.careful;
     return Scaffold(
       body: SafeArea(
@@ -126,14 +129,16 @@ class _FootCheckFoundScreenState extends ConsumerState<FootCheckFoundScreen> {
               ),
             ),
             const SizedBox(height: Dimens.sectionGap),
-            const AppCard(
+            AppCard(
               emphasised: true,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text(FootCheckCopy.whatNow, style: AppText.cardTitle),
-                  SizedBox(height: Dimens.cardGap),
-                  NumberedSteps(steps: FootCheckCopy.foundSteps),
+                  const Text(FootCheckCopy.whatNow, style: AppText.cardTitle),
+                  const SizedBox(height: Dimens.cardGap),
+                  NumberedSteps(
+                    steps: FootCheckCopy.foundSteps(hasPhotos: hasPhotos),
+                  ),
                 ],
               ),
             ),
@@ -142,14 +147,16 @@ class _FootCheckFoundScreenState extends ConsumerState<FootCheckFoundScreen> {
             const SizedBox(height: Dimens.sectionGap),
             const DisclaimerLine(),
             const SizedBox(height: Dimens.sectionGap),
-            SecondaryButton(
-              key: const ValueKey('found-photos'),
-              label: FootCheckCopy.seePhotos,
-              icon: LucideIcons.image,
-              onPressed: () =>
-                  Navigator.pushNamed(context, Routes.footCheckPhotos),
-            ),
-            const SizedBox(height: Dimens.buttonGap),
+            if (hasPhotos) ...[
+              SecondaryButton(
+                key: const ValueKey('found-photos'),
+                label: FootCheckCopy.seePhotos,
+                icon: LucideIcons.image,
+                onPressed: () =>
+                    Navigator.pushNamed(context, Routes.footCheckPhotos),
+              ),
+              const SizedBox(height: Dimens.buttonGap),
+            ],
             PrimaryButton(
               key: const ValueKey('found-home'),
               label: FootCheckCopy.backHome,

@@ -211,6 +211,86 @@ void main() {
     });
   });
 
+  // BACKLOG 86 (S10b): a finding without photos never mentions them.
+  group('finding with and without photos', () {
+    const photoStep =
+        'ไปพบแพทย์หรือพยาบาลภายใน 1–2 วัน และนำรูปที่ถ่ายไว้ไปให้ดู';
+    const plainStep = 'ไปพบแพทย์หรือพยาบาลภายใน 1–2 วัน';
+
+    Future<void> openFound(WidgetTester t, FootCheckRig rig) async {
+      await openTab(t);
+      await tapKey(t, 'foot-check-what-to-do');
+      await settleIo(t);
+      expect(find.byType(FootCheckFoundScreen), findsOneWidget);
+    }
+
+    /// Scrolls the lazy list to its last button, so the photo button
+    /// (just above it) is built when it exists.
+    Future<void> toBottom(WidgetTester t) async {
+      await t.scrollUntilVisible(
+        byKey('found-home'),
+        300,
+        scrollable: find.byType(Scrollable).last,
+      );
+      await t.pumpAndSettle();
+    }
+
+    testWidgets('answer-only: no photo advice and no photo button', (t) async {
+      final rig = FootCheckRig();
+      await rig.pump(t, checks: [checkAt(dayAt(0, 8), wound: yes)]);
+      await openFound(t, rig);
+      expect(find.textContaining(plainStep), findsOneWidget);
+      expect(find.textContaining('นำรูป'), findsNothing);
+      await toBottom(t);
+      expect(byKey('found-photos'), findsNothing);
+      expect(find.text(FootCheckCopy.seePhotos), findsNothing);
+    });
+
+    testWidgets('with photos: the photo step and the photo button', (t) async {
+      final rig = FootCheckRig();
+      await rig.pump(
+        t,
+        checks: [
+          checkAt(
+            dayAt(0, 8),
+            wound: yes,
+            photos: {FootView.soleLeft: 'a.jpg'},
+          ),
+        ],
+        photoFiles: ['a.jpg'],
+      );
+      await openFound(t, rig);
+      expect(find.textContaining(photoStep), findsOneWidget);
+      await toBottom(t);
+      expect(byKey('found-photos'), findsOneWidget);
+    });
+
+    // The answer-only case is the seeded sample finding in
+    // alerts_screen_test ("a finding's label carries…").
+    testWidgets('the Alerts list "ควรทำ" of a finding with photos', (t) async {
+      final handle = t.ensureSemantics();
+      final rig = FootCheckRig();
+      await rig.pump(
+        t,
+        checks: [
+          checkAt(
+            dayAt(0, 8),
+            wound: yes,
+            photos: {FootView.soleLeft: 'a.jpg'},
+          ),
+        ],
+        photoFiles: ['a.jpg'],
+      );
+      await t.tap(byKey('tab-alerts'));
+      await settleIo(t);
+      expect(
+        find.bySemanticsLabel(RegExp('ควรทำ: $photoStep')),
+        findsOneWidget,
+      );
+      handle.dispose();
+    });
+  });
+
   group('answer-only flow', () {
     testWidgets('no picker or photos; "บันทึก" only after all 3 answers; '
         'all "ไม่มี" → Saved', (t) async {

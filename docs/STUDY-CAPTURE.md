@@ -11,6 +11,14 @@ session, stop and reschedule that participant inside the IRB window
 Built in S4C (`docs/reports/027-flutter-capture.md`). Code:
 `mobile/lib/capture/`. Tools: `tools/capture/`.
 
+**Study build: 1.0.0+9, frozen** (user, final decision 2026-12-05; report
+046). Check Settings › เกี่ยวกับแอป reads "1.0.0+9" before each
+participant. SHA-256 of the installed APK: `07edaed3218345d752c07ecf2a7b190cc834148dfb6640d3c98baf2168b99bad`
+(commit 0e68400). There will be no other build: the alert and advice text
+is the draft text, and the thresholds are as shipped. Each insole is
+accepted for the study against DATA-CONTRACT v1.7 Appendix C
+"Acceptance" before its first participant.
+
 ## IRB rules the app enforces
 
 - **Subject codes only.** The code field accepts `SI-001` to `SI-999`
@@ -42,6 +50,16 @@ Built in S4C (`docs/reports/027-flutter-capture.md`). Code:
    (about 1 min). The previous participant's session is exported and its
    laptop copy passed `load_capture.py check` (see "Export"); do not start
    a new participant before that.
+   **Battery (once, on the study Note 10; S10b, BACKLOG 83):** Settings ›
+   Apps › SmartInsole › Battery › **Unrestricted**. Otherwise Android's
+   adaptive battery and deep doze can hold the daily foot-check reminder
+   for hours (seen 2 Dec: due 16:22, shown 22:20). Volunteers use this
+   phone, not their own, so this is set once by the research team; check
+   it is still Unrestricted after any phone update.
+   **Greeting name (IRB: participant codes only):** the app's greeting
+   name stays **"อาสาสมัคร"**. Never type a participant's real name
+   into it. The between-participants clear does not reset it, so check
+   it still reads "อาสาสมัคร" before each participant.
 1. Phone charged. Sound on, media volume up: the cues play on the media
    stream, so they still sound in silent mode. Do Not Disturb off.
 2. Both insoles charged to **at least 80 %**. The pre-check blocks
@@ -50,6 +68,19 @@ Built in S4C (`docs/reports/027-flutter-capture.md`). Code:
    Home) → **เชื่อมต่อแผ่นรองเท้า** → **เชื่อมต่อเท้าซ้าย**, then
    **เชื่อมต่อเท้าขวา**. Each card turns green ("เชื่อมต่อแล้ว"). An
    insole connected before is reconnected on its own at app start.
+   **Board binding (S10b, BACKLOG 80):** each foot is bound to one board
+   (BLE address + calibration `device_id`) at its first pairing, and the
+   app connects only that board from then on; another board of the same
+   foot is never tried, and a board at the bound address with another
+   calibration id is refused before it streams. Check the bound boards on
+   Researcher › **แผ่นรองเท้าที่จับคู่ไว้** (and on Diagnostics, line
+   "bound"): the ids must be the study boards'. To change a foot's board
+   (a wrong board bound, or the old one is retired): switch every other
+   insole of that foot off, then Researcher › **จับคู่เท้าซ้าย/ขวาใหม่**
+   → **จับคู่ใหม่**, check the id it shows, and press **ใช่ ใช้แผ่นนี้**
+   or **ไม่ใช่แผ่นนี้** (skips that board and searches again). The
+   patient's **ยกเลิกการเชื่อมต่อ** only stops the reconnect at app
+   start; the binding stays.
 4. Settings → under **สำหรับผู้วิจัย**, press and hold **ส่วนผู้วิจัย**
    for 2 seconds. Researcher opens (S8B). Under **เก็บข้อมูลวิจัย**, all
    three checks must be green: both connected, battery ≥ 80 % on both,
@@ -57,6 +88,11 @@ Built in S4C (`docs/reports/027-flutter-capture.md`). Code:
    "(กำลังวัด)" for the first 10 s). Then **เริ่มเก็บข้อมูลวิจัย** opens
    Research capture, unchanged. Under **1 · Pre-check**, both feet must
    be green: streaming, battery ≥ 80 %, firmware and calibration read.
+   For an `SI-` code the pre-check also refuses a board with no battery
+   (USB power, `battery_pct` 255, shown as "USB") and a board whose
+   calibration id ends in `-TEST`; `TEST-` rehearsals accept both
+   (S10b). The readiness card shows "USB" and lets it pass, so the
+   rehearsal can start.
    (**ส่งออกไฟล์** opens the same screen even when a check fails, for
    exports, resume and the test-data clear.)
 5. **Record the app version and build** in the participant's session log:
@@ -171,8 +207,8 @@ quiet-standing baselines. Clear them once,
 before 2026-11-12, the study start (SR checklist):
 
 1. Disconnect both insoles first (Settings → **เชื่อมต่อแผ่นรองเท้า** →
-   **ยกเลิกการเชื่อมต่อ** on each foot; this also forgets them, so they
-   are not reconnected at the restart). While an insole is connected the app keeps
+   **ยกเลิกการเชื่อมต่อ** on each foot; they are then not reconnected at
+   the restart, and stay bound to their feet, S10b). While an insole is connected the app keeps
    writing temperature readings, so a reading can land between the clear
    and the restart (seen in S6B: one row).
 2. Settings → hold **ส่วนผู้วิจัย** 2 s → **ส่งออกไฟล์** → Research
@@ -188,10 +224,14 @@ before 2026-11-12, the study start (SR checklist):
    both "temperature rows" lines read 0.
 
 What it deletes: every alert **without** a capture stamp, every
-temperature reading, daily summary and foot check, and the files in the
-foot-photo folder. What it never deletes: alerts with a capture stamp
-(study data: they go only with their session, through *Delete from
-phone*), the capture session folders, and the export folder.
+temperature reading, daily summary and foot check, every quiet-standing
+baseline, and the files in the foot-photo folder. What it never deletes:
+alerts with a capture stamp (study data: they go only with their session,
+through *Delete from phone*), the capture session folders, the export
+folder, and **any setting** (checked in S10b: it works on the database
+and the photo folder only): the board binding of both feet, the paused
+flag, sound, text size, the reminder and its time, and the greeting name
+all stay.
 
 Why an in-app action and not adb: the study phone runs the release build,
 which is not debuggable, so `adb shell run-as` cannot reach the app's
@@ -227,6 +267,16 @@ database. (On a debug build the equivalent is
    protocol asks for two copies).
 5. Only then: in the app, Summary → **Delete from phone**. It asks twice,
    and only works after an export.
+6. **Between participants (S10b, user decision 2026-12-05):** only after
+   steps 1–5 (export, `load_capture.py check` PASS, backup, delete),
+   run *Clear app database (test data)* as in "Clearing test data"
+   below (disconnect both insoles first, restart the app after). It
+   removes the previous participant's untagged alerts, temperature
+   readings, daily summaries, foot checks, photos and quiet-standing
+   baselines, so the next participant records a new baseline (Researcher
+   › "บันทึกค่ายืนนิ่ง 30 วินาที") before their capture. Then in Settings
+   change **ชื่อที่ใช้ทักทาย** if it shows the previous participant's name:
+   the clear does not touch settings.
 
 ## What the checks say
 
@@ -262,7 +312,7 @@ line per check; `PASS` at the end means no FAIL.
 |---|---|
 | `session.json` | Code, coded subject data, room temperature, trial order and seed, pain side, timings, calibration summary (resting kPa per channel; starting temperature per site = each foot's first normal-quality reading of that site in the calibration trial, so the two feet's values may come from readings up to 30 s apart; starting ΔT per site = left − right of those, null unless both feet have one), every attempt, exports |
 | `<code>_<nn>_<label>_a<k>.csv` | One row per sample per foot: unix time, device time, side, connection session, seq, sample index, missing packets, flags, `valid`, raw ADC ×8, kPa ×8, accel g ×3, gyro °/s ×3, and on the first row after each temperature reading its time, °C ×8 and quality ×8 (`temp0_c..temp7_c`, `temp0_q..temp7_q`; site i = FSR i) |
-| `<code>_<nn>_<label>_a<k>.json` | Sidecar: gait and model index, pain side / rotation, planned and actual duration, end reason, valid / invalid reason, marked segments, gaps, per foot calibration table, firmware, battery, counts, temperature readings, app version |
+| `<code>_<nn>_<label>_a<k>.json` | Sidecar: gait and model index, pain side / rotation, planned and actual duration, end reason, valid / invalid reason, marked segments, gaps, per foot calibration table (its `deviceId` is the board's identity), board BLE `address`, firmware, battery (`batteryStartPct`/`batteryEndPct`, 255 = no battery) and `externalPowerStart`/`externalPowerEnd` (S10b), counts, temperature readings, app version |
 | `alerts.csv` | Export only: the alerts raised while the session screen was open, oldest first (header only if none). `at_ms` (unix ms), `code`, `level` (1–5), `patient_status` (what Home showed), `side`, `zone` (since S8D also a `TEMP_DELTA`'s site), `site` (only alerts stored before S8D: forefoot / heel), `temp_sites` (a `TEMP_DELTA`'s qualifying sites, `zone:deltaC:unixMs;…`), `measured_value`, `threshold`, `gait_class`, `gait_confidence`, `read_at_ms`, `details` (JSON) |
 | `manifest.json` | Size and SHA-256 of every file (from the export) |
 

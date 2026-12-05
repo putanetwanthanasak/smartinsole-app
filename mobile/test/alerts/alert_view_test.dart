@@ -48,6 +48,109 @@ Map<String, String> rowsOf(StoredAlert a) => {
 void main() {
   setUpAll(() => initializeDateFormatting('th'));
 
+  // BACKLOG 87 (S10b): every rule fires strictly above its threshold, so
+  // the shown value never reads equal to or below the shown threshold.
+  group('measured vs threshold (BACKLOG 87)', () {
+    test('whole numbers when they already differ', () {
+      expect(measuredVsThreshold(95, 80), (value: '95', threshold: '80'));
+      expect(measuredVsThreshold(81.4, 80), (value: '81', threshold: '80'));
+    });
+
+    test('one more decimal where the rounded values collide', () {
+      // The expert-review case: PTI 80 vs 80.
+      expect(measuredVsThreshold(80.4, 80), (value: '80.4', threshold: '80'));
+      expect(measuredVsThreshold(80.04, 80), (value: '80.04', threshold: '80'));
+      // Rounding up would also have shown 81 vs 80 for 80.6; it already
+      // differs, so whole numbers stay.
+      expect(measuredVsThreshold(80.6, 80), (value: '81', threshold: '80'));
+      expect(measuredVsThreshold(200.3, 200), (
+        value: '200.3',
+        threshold: '200',
+      ));
+      expect(measuredVsThreshold(60.2, 60), (value: '60.2', threshold: '60'));
+    });
+
+    test('ΔT at 0.01 °C: two decimals past 2.2', () {
+      expect(measuredVsThreshold(2.21, 2.2, decimals: 1), (
+        value: '2.21',
+        threshold: '2.2',
+      ));
+      expect(measuredVsThreshold(2.3, 2.2, decimals: 1), (
+        value: '2.3',
+        threshold: '2.2',
+      ));
+    });
+
+    test('a value a hair above reads "มากกว่า"', () {
+      expect(measuredVsThreshold(80.0004, 80), (
+        value: 'มากกว่า 80',
+        threshold: '80',
+      ));
+    });
+
+    test('at every boundary the shown value is above the shown threshold', () {
+      for (final th in [60.0, 80.0, 75.0, 200.0, 2.2]) {
+        final dec = th == 2.2 ? 1 : 0;
+        for (final step in [0.0001, 0.004, 0.01, 0.04, 0.1, 0.49, 0.5, 0.51]) {
+          final p = measuredVsThreshold(th + step, th, decimals: dec);
+          final v = double.tryParse(p.value);
+          if (v == null) {
+            expect(p.value, startsWith('มากกว่า'));
+          } else {
+            expect(
+              v,
+              greaterThan(double.parse(p.threshold)),
+              reason: '$th + $step → $p',
+            );
+          }
+        }
+      }
+    });
+
+    test('the detail rows use it for PTI, PEAK, LOAD_CONCENTRATION, ΔT', () {
+      expect(
+        rowsOf(
+          alert(
+            AlertKind.pressurePti,
+            zone: 'heel',
+            value: 80.3,
+            threshold: 80,
+          ),
+        )['ค่าที่วัดได้'],
+        startsWith('80.3 kPa·s'),
+      );
+      expect(
+        rowsOf(
+          alert(
+            AlertKind.pressurePeak,
+            zone: 'heel',
+            value: 200.2,
+            threshold: 200,
+          ),
+        )['ค่าที่วัดได้'],
+        startsWith('200.2 kPa'),
+      );
+      expect(
+        rowsOf(
+          alert(
+            AlertKind.loadConcentration,
+            zone: 'heel',
+            value: 60.4,
+            threshold: 60,
+          ),
+        )['ค่าที่วัดได้'],
+        startsWith('60.4%'),
+      );
+      final temp = rowsOf(
+        alert(AlertKind.tempDelta, zone: 'heel', value: 2.21, threshold: 2.2),
+      );
+      expect(
+        temp.entries.firstWhere((e) => e.key.startsWith('ผลต่างที่')).value,
+        '2.21 °C (เกณฑ์ 2.2 °C)',
+      );
+    });
+  });
+
   group('detail rows (§7.3)', () {
     test('TEMP_DELTA: the named zone and every qualifying site', () {
       final atMs = at.millisecondsSinceEpoch;

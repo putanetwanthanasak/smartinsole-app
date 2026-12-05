@@ -1,3 +1,4 @@
+import '../../../ble/ble_protocol.dart';
 import '../../../ble/foot_connector.dart';
 import '../../../ble/link_state.dart';
 import '../../../ble/packets.dart';
@@ -215,10 +216,12 @@ abstract final class ConnectionCopy {
     CardKind.waitingPermission => waitingPermission,
   };
 
-  /// "แบต {n}% · เฟิร์มแวร์ {version}"; the parts not known yet are left out.
+  /// "แบต {n}% · เฟิร์มแวร์ {version}" ("USB" for a board with no
+  /// battery); the parts not known yet are left out.
   static String? connectedLine(FootCardState c) {
+    final b = c.batteryPct;
     final parts = [
-      if (c.batteryPct != null) 'แบต ${c.batteryPct}%',
+      if (b != null) isExternalPower(b) ? 'USB' : 'แบต ${batteryText(b)}',
       if (c.firmware != null) 'เฟิร์มแวร์ ${c.firmware}',
     ];
     return parts.isEmpty ? null : parts.join(' · ');

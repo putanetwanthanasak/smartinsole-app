@@ -18,6 +18,17 @@ abstract interface class SettingsStore {
   String? boundInsole(FootSide side);
   Future<void> setBoundInsole(FootSide side, String? deviceId);
 
+  /// The calibration `device_id` of the board bound to [side] (S10b,
+  /// BACKLOG 80): with [boundInsole], the board's identity. Null = not
+  /// known yet (recorded at its next connect).
+  String? boundBoardId(FootSide side);
+  Future<void> setBoundBoardId(FootSide side, String? calibrationId);
+
+  /// The patient's "ยกเลิกการเชื่อมต่อ" for [side]: the app does not
+  /// reconnect at start, but the board stays bound (S10b decision 5a).
+  bool insolePaused(FootSide side);
+  Future<void> setInsolePaused(FootSide side, bool paused);
+
   /// Whether the app has shown the Android 13+ notification prompt from the
   /// "ตรวจเท้า" tab once (S8C, user decision 3): it is not shown again from
   /// there; Settings can still ask.
@@ -40,6 +51,8 @@ abstract final class SettingsKeys {
   static const footCheckReminder = 'settings.footCheckReminder';
   static const reminderMinute = 'settings.reminderMinuteOfDay';
   static String boundInsole(FootSide side) => 'insole.bound.${side.name}';
+  static String boundBoardId(FootSide side) => 'insole.boardId.${side.name}';
+  static String insolePaused(FootSide side) => 'insole.paused.${side.name}';
   static const notificationPromptShown = 'notify.promptShown';
   static const connectPromptShown = 'notify.connectPromptShown';
 }
@@ -102,6 +115,28 @@ class PrefsSettingsStore implements SettingsStore {
   }
 
   @override
+  String? boundBoardId(FootSide side) =>
+      _prefs.getString(SettingsKeys.boundBoardId(side));
+
+  @override
+  Future<void> setBoundBoardId(FootSide side, String? calibrationId) async {
+    final key = SettingsKeys.boundBoardId(side);
+    if (calibrationId == null) {
+      await _prefs.remove(key);
+    } else {
+      await _prefs.setString(key, calibrationId);
+    }
+  }
+
+  @override
+  bool insolePaused(FootSide side) =>
+      _prefs.getBool(SettingsKeys.insolePaused(side)) ?? false;
+
+  @override
+  Future<void> setInsolePaused(FootSide side, bool paused) =>
+      _prefs.setBool(SettingsKeys.insolePaused(side), paused);
+
+  @override
   bool get notificationPromptShown =>
       _prefs.getBool(SettingsKeys.notificationPromptShown) ?? false;
 
@@ -123,13 +158,17 @@ class MemorySettingsStore implements SettingsStore {
   MemorySettingsStore({
     this.settings = const AppSettings(),
     Map<FootSide, String>? bound,
+    Map<FootSide, String>? boardIds,
     this.notificationPromptShown = false,
     this.connectPromptShown = false,
-  }) : _bound = {...?bound};
+  }) : _bound = {...?bound},
+       _boardIds = {...?boardIds};
 
   /// What [load] returns; [save] replaces it.
   AppSettings settings;
   final Map<FootSide, String> _bound;
+  final Map<FootSide, String> _boardIds;
+  final _paused = <FootSide>{};
 
   @override
   AppSettings load() => settings;
@@ -148,6 +187,25 @@ class MemorySettingsStore implements SettingsStore {
       _bound[side] = deviceId;
     }
   }
+
+  @override
+  String? boundBoardId(FootSide side) => _boardIds[side];
+
+  @override
+  Future<void> setBoundBoardId(FootSide side, String? calibrationId) async {
+    if (calibrationId == null) {
+      _boardIds.remove(side);
+    } else {
+      _boardIds[side] = calibrationId;
+    }
+  }
+
+  @override
+  bool insolePaused(FootSide side) => _paused.contains(side);
+
+  @override
+  Future<void> setInsolePaused(FootSide side, bool paused) async =>
+      paused ? _paused.add(side) : _paused.remove(side);
 
   @override
   bool notificationPromptShown;

@@ -344,9 +344,8 @@ void main() {
     expect(byKey('capture-session-alerts'), findsNothing);
 
     await tester.runAsync(
-      () => repo.add(
-        alert(captureStampOf(s.sessionId), AlertKind.tempDelta, 2),
-      ),
+      () =>
+          repo.add(alert(captureStampOf(s.sessionId), AlertKind.tempDelta, 2)),
     );
     await tester.runAsync(() => Future<void>.delayed(Duration.zero));
     await tester.pump();

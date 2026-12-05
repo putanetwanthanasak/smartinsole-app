@@ -58,6 +58,12 @@ class BleDataSource implements InsoleDataSource, InsoleControl {
   final DateTime Function() now;
   final Duration connectTimeout;
 
+  /// Board binding (S10b, BACKLOG 80): given the address being connected
+  /// and its calibration `device_id`, why this board is not the one bound
+  /// to this foot, or null to accept it. Checked right after the
+  /// calibration read, before START; set by the foot's finder.
+  String? Function(String address, String calibrationId)? boardCheck;
+
   /// Waits after consecutive failed attempts: 1, 2, 4, then 5 s each.
   static const backoff = [
     Duration(seconds: 1),
@@ -486,6 +492,19 @@ class BleDataSource implements InsoleDataSource, InsoleControl {
           );
           return;
         case Parsed(:final value):
+          final why = boardCheck?.call(id, value.deviceId);
+          if (why != null) {
+            stats.calibrationDeviceId = value.deviceId;
+            _log.add('calibration ${value.deviceId}: $why', side: side);
+            _problem(
+              LinkProblem(
+                deviceId: id,
+                kind: ProblemKind.otherBoard,
+                detail: why,
+              ),
+            );
+            return;
+          }
           _cal = value;
           stats
             ..calibrationDeviceId = value.deviceId

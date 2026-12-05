@@ -70,6 +70,10 @@ const thaiWords = {
   'เกินไป': 'เกิน|ไป',
   'ค่อนข้าง': 'ค่อน|ข้าง',
   'เหลือน้อย': 'เหลือ|น้อย',
+  // S10b: the My feet Safe banner (BACKLOG 82) and the foot-check
+  // finding title (BACKLOG 85).
+  'ทั้งสองข้าง': 'ทั้ง|สอง|ข้าง',
+  'แพทย์ดู': 'แพทย์|ดู',
 };
 
 /// [phrase] with a [wordJoiner] between its words ([thaiWords]), so no line

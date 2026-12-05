@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import '../../../footcheck/compare_source.dart';
 import '../../../footcheck/history.dart';
 import '../../../storage/models.dart';
+import '../../../text/thai_break.dart';
 
 /// Daily foot check copy (DESIGN-SPEC §11). Health advice is a draft until
 /// the medical expert reviews it (Appendix A). Lines marked "draft (S8C)"
@@ -126,15 +127,27 @@ abstract final class FootCheckCopy {
   };
 
   // §11.4 Something found.
-  static const foundTitle = 'พบสิ่งที่ควรให้แพทย์ดู';
+  // "แพทย์ดู" stays together: at "ใหญ่" and up "ดู" wrapped alone
+  // (BACKLOG 85).
+  static final foundTitle = 'พบสิ่งที่ควรให้${keepTogether('แพทย์ดู')}';
   static const youAnswered = 'คุณตอบว่า';
   static const whatNow = 'สิ่งที่ควรทำตอนนี้';
-  static const foundSteps = [
+
+  /// The steps; the last one mentions photos only when the check has
+  /// any (BACKLOG 86).
+  static List<String> foundSteps({required bool hasPhotos}) => [
     'ล้างเท้าด้วยน้ำสะอาด แล้วซับให้แห้ง',
     'ถ้ามีแผล ปิดด้วยผ้าก๊อซสะอาด',
     'เดินให้น้อยลง และอย่าเดินเท้าเปล่า',
-    'ไปพบแพทย์หรือพยาบาลภายใน 1–2 วัน และนำรูปที่ถ่ายไว้ไปให้ดู',
+    seeDoctor(hasPhotos: hasPhotos),
   ];
+
+  /// "ควรทำ" of a finding: draft health copy (Appendix A). Without photos
+  /// (saved answer-only, or its photos past 30 days) it does not ask the
+  /// volunteer to bring them (BACKLOG 86; S10b draft for the expert).
+  static String seeDoctor({required bool hasPhotos}) => hasPhotos
+      ? 'ไปพบแพทย์หรือพยาบาลภายใน 1–2 วัน และนำรูปที่ถ่ายไว้ไปให้ดู'
+      : 'ไปพบแพทย์หรือพยาบาลภายใน 1–2 วัน';
   static const urgent =
       'ไปโรงพยาบาลทันที ถ้ามีไข้ เท้าบวมแดงลามออกไป มีหนอง หรือมีกลิ่น';
   static const seePhotos = 'ดูรูปที่บันทึกไว้';

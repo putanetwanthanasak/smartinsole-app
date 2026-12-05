@@ -8,6 +8,7 @@ import '../../../config/thresholds.dart';
 import '../../../rules/alert_code.dart';
 import '../../../rules/alert_copy.dart';
 import '../../../text/thai_break.dart';
+import '../foot_check/foot_check_copy.dart';
 import '../../../rules/gait_note.dart';
 import '../../../rules/pressure_level.dart';
 import '../../../storage/models.dart';
@@ -75,16 +76,18 @@ AlertLook lookOf(AlertKind kind) => switch (kind) {
 
 /// The copy of [a]: `alertCopyFor` for a contract code; the §7.1 board
 /// copy for a foot-check finding (which has no detail screen of its own:
-/// it opens Foot check › Something found).
-AlertCopy copyOf(StoredAlert a) {
+/// it opens Foot check › Something found). [findingHasPhotos]: whether
+/// that finding's check has photos now; only then does "ควรทำ" mention
+/// them (BACKLOG 86). Unknown counts as none.
+AlertCopy copyOf(StoredAlert a, {bool findingHasPhotos = false}) {
   final code = a.kind.code;
   if (code == null) {
-    return const AlertCopy(
-      title: 'พบสิ่งที่ควรให้แพทย์ดู',
+    return AlertCopy(
+      title: FootCheckCopy.foundTitle,
       detail: '',
-      steps: [],
+      steps: const [],
       why: '',
-      todo: 'ไปพบแพทย์หรือพยาบาลภายใน 1–2 วัน และนำรูปที่ถ่ายไว้ไปให้ดู',
+      todo: FootCheckCopy.seeDoctor(hasPhotos: findingHasPhotos),
     );
   }
   return alertCopyFor(
@@ -141,8 +144,8 @@ DateTime localTimeOf(StoredAlert a) =>
 /// state, then the source line and the advice the card shows (rule 13),
 /// e.g. "ควรพักเท้า 14:32 เท้าขวาอุ่นกว่าเท้าซ้าย ยังไม่ได้อ่าน ควรทำ:
 /// นั่งพักเท้า แล้วตรวจดูว่ามีรอยแดงหรือแผลไหม".
-String cardLabel(StoredAlert a) {
-  final copy = copyOf(a);
+String cardLabel(StoredAlert a, {bool findingHasPhotos = false}) {
+  final copy = copyOf(a, findingHasPhotos: findingHasPhotos);
   final source = sourceLineOf(a);
   return [
     lookOf(a.kind).tag,
@@ -432,6 +435,49 @@ String _n(double v) =>
 
 String _c(double v) => v.toStringAsFixed(1);
 
+/// A triggered alert's measured value and its threshold as shown side by
+/// side (BACKLOG 87). Every rule fires strictly above its threshold, so
+/// the shown value must read above the shown threshold: start at
+/// [decimals] (0 for kPa, kPa·s and %; 1 for °C) and add decimals, up to
+/// 2, until it does. If 2 still collide (a value a hair above), the value
+/// reads "มากกว่า {threshold}" (S10b decision 3). The threshold keeps
+/// its own `_n` form ("80", "2.2") unless it needs the same decimals.
+@visibleForTesting
+({String value, String threshold}) measuredVsThreshold(
+  double value,
+  double threshold, {
+  int decimals = 0,
+}) {
+  String fixed(double v, int d) => v.toStringAsFixed(d);
+  for (var d = decimals; d <= 2; d++) {
+    final shownValue = double.parse(fixed(value, d));
+    final shownThreshold = double.parse(fixed(threshold, d));
+    // The threshold as a reader sees it next to the value: its usual form
+    // when that equals the same rounding, else with d decimals.
+    final t = double.parse(_n(threshold)) == shownThreshold
+        ? _n(threshold)
+        : fixed(threshold, d);
+    if (shownValue > double.parse(t)) {
+      return (value: fixed(value, d), threshold: t);
+    }
+  }
+  return (value: 'มากกว่า ${_n(threshold)}', threshold: _n(threshold));
+}
+
+/// [value] next to [threshold] for a code whose usual precision is
+/// [decimals]; [threshold] null: the value at that precision.
+({String value, String? threshold}) _pairOf(
+  double value,
+  double? threshold, {
+  int decimals = 0,
+}) {
+  if (threshold == null) {
+    return (value: value.toStringAsFixed(decimals), threshold: null);
+  }
+  final p = measuredVsThreshold(value, threshold, decimals: decimals);
+  return (value: p.value, threshold: p.threshold);
+}
+
 double? _d(Map<String, Object?>? m, String k) {
   final v = m?[k];
   return v is num ? v.toDouble() : null;
@@ -452,6 +498,9 @@ List<DetailRow> detailRowsOf(StoredAlert a, Thresholds t) {
   final zone = channel != null
       ? footLayout.zones[channel].displayTh
       : retiredOf(a.zone)?.displayTh ?? '';
+  // PEAK, WATCH, PTI and LOAD_CONCENTRATION: whole numbers unless the
+  // value would read equal to the threshold (BACKLOG 87).
+  final pair = value == null ? null : _pairOf(value, threshold);
   final level = DetailRow('ระดับภายในระบบ', '${a.level} จาก $maxLevel');
   final at = DetailRow('เวลาที่พบ', thaiDateTimeBE(localTimeOf(a)));
   final source = t.sourceOf(a.kind.wireName);
@@ -491,14 +540,18 @@ List<DetailRow> detailRowsOf(StoredAlert a, Thresholds t) {
       // Every site that qualified (largest |ΔT| first, later ones after).
       final sites = TempSiteEntry.listOf(d);
       String siteName(String id) => siteDisplayTh(id);
+      // |ΔT| vs the threshold (the rule compares at 0.01 °C).
+      final tempPair = value == null
+          ? null
+          : _pairOf(value.abs(), threshold, decimals: 1);
       rows.addAll([
         if (leftC != null && rightC != null)
           DetailRow(name, 'ซ้าย ${_c(leftC)} °C · ขวา ${_c(rightC)} °C'),
         if (value != null)
           DetailRow(
             'ผลต่างที่$name',
-            '${_c(value)} °C'
-                '${threshold == null ? '' : ' (เกณฑ์ ${_n(threshold)} °C)'}',
+            '${tempPair!.value} °C'
+                '${tempPair.threshold == null ? '' : ' (เกณฑ์ ${tempPair.threshold} °C)'}',
           ),
         if (consecutive != null)
           DetailRow(
@@ -524,14 +577,12 @@ List<DetailRow> detailRowsOf(StoredAlert a, Thresholds t) {
     case AlertCode.pressurePeak:
     case AlertCode.pressureWatch:
       rows.addAll([
-        if (value != null)
-          DetailRow('ค่าที่วัดได้', '${value.round()} kPa ที่$zone$s'),
-        if (threshold != null)
+        if (pair != null)
+          DetailRow('ค่าที่วัดได้', '${pair.value} kPa ที่$zone$s'),
+        if (pair?.threshold case final th?)
           DetailRow(
             'เกณฑ์',
-            code == AlertCode.pressurePeak
-                ? '${_n(threshold)} kPa ขณะเดิน'
-                : '${_n(threshold)} kPa',
+            code == AlertCode.pressurePeak ? '$th kPa ขณะเดิน' : '$th kPa',
           ),
         if (d?['walking'] == true) walking,
         ?gait,
@@ -543,13 +594,13 @@ List<DetailRow> detailRowsOf(StoredAlert a, Thresholds t) {
       final steps = _d(d, 'steps');
       final window = _d(d, 'windowMin');
       rows.addAll([
-        if (value != null)
+        if (pair != null)
           DetailRow(
             'ค่าที่วัดได้',
-            '${value.round()} kPa·s เฉลี่ยต่อก้าว ที่$zone$s',
+            '${pair.value} kPa·s เฉลี่ยต่อก้าว ที่$zone$s',
           ),
-        if (threshold != null)
-          DetailRow('เกณฑ์', '${_n(threshold)} kPa·s เฉลี่ยต่อก้าว ขณะเดิน'),
+        if (pair?.threshold case final th?)
+          DetailRow('เกณฑ์', '$th kPa·s เฉลี่ยต่อก้าว ขณะเดิน'),
         if (steps != null && window != null)
           DetailRow(
             'จำนวนก้าวที่ใช้',
@@ -564,16 +615,13 @@ List<DetailRow> detailRowsOf(StoredAlert a, Thresholds t) {
     case AlertCode.loadConcentration:
       final steps = _d(d, 'steps');
       rows.addAll([
-        if (value != null)
+        if (pair != null)
           DetailRow(
             'ค่าที่วัดได้',
-            '${value.round()}% ของแรงกดทั้งฝ่าเท้า ที่$zone$s',
+            '${pair.value}% ของแรงกดทั้งฝ่าเท้า ที่$zone$s',
           ),
-        if (threshold != null)
-          DetailRow(
-            'เกณฑ์',
-            '${_n(threshold)}% ติดกัน ${t.concentrationSteps} ก้าว',
-          ),
+        if (pair?.threshold case final th?)
+          DetailRow('เกณฑ์', '$th% ติดกัน ${t.concentrationSteps} ก้าว'),
         if (steps != null)
           DetailRow('จำนวนก้าวที่ใช้', '${steps.round()} ก้าวติดกัน'),
         walking,
@@ -599,7 +647,7 @@ List<DetailRow> detailRowsOf(StoredAlert a, Thresholds t) {
                 '${threshold == null ? '' : ' (เกณฑ์ ${_n(threshold)} นาที)'}',
           ),
         if (battery != null)
-          DetailRow('แบตเตอรี่ครั้งล่าสุด', '${battery.round()}%'),
+          DetailRow('แบตเตอรี่ครั้งล่าสุด', batteryText(battery.round())),
         level,
       ]);
     case AlertCode.batteryLow:

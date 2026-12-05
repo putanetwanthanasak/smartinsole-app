@@ -130,31 +130,33 @@ class FootDotStyle {
   int get hashCode => Object.hash(fill, radius, dashed);
 }
 
-/// Radii are view-box units (120-wide foot). At 6 zones (S11, user
-/// decision 2026-11-25) they are the boards' 8 / 11 / 14 again; S8D-2's
-/// 6 / 8 / 10 was for 8 zones. MTH1 and MTH5 sit 25.1 and 24.3 units
-/// from MTH2–3, so two high neighbours overlap by about 3–4 units and a
-/// medium next to a high touches (on the boards the pairs were 27–29
-/// apart). Kept by the user's decision; DESIGN-SPEC §1, report 045.
+/// Radii are view-box units (120-wide foot). 7 / 10 / 12, no data and
+/// not recorded 9, trigger ring + 5 (DESIGN-SPEC decision 36, S10b),
+/// replacing decision 34's 8 / 11 / 14 (no data 10, ring + 7). MTH1 and
+/// MTH5 sit 25.1 and 24.3 units from MTH2–3, so a ring around a high
+/// MTH1/MTH5 dot still reaches a low or medium MTH2–3 dot: rings are
+/// painted beneath every dot (`foot_map.dart`), so the neighbour is
+/// drawn over the ring, not covered by it. No data and not recorded
+/// scale with the level dots (10 × 7/8 ≈ 9).
 abstract final class FootDotColors {
   static const low = FootDotStyle(
     fill: Color(0xFFBFE2EB),
-    radius: 8,
+    radius: 7,
     legendRadius: 5,
   );
   static const medium = FootDotStyle(
     fill: Color(0xFFF0B340),
-    radius: 11,
+    radius: 10,
     legendRadius: 7,
   );
   static const high = FootDotStyle(
     fill: Color(0xFFC2410C),
-    radius: 14,
+    radius: 12,
     legendRadius: 9,
   );
   static const noData = FootDotStyle(
     fill: Color(0xFFFFFFFF),
-    radius: 10,
+    radius: 9,
     legendRadius: 7,
     dashed: true,
   );
@@ -172,16 +174,16 @@ abstract final class FootDotColors {
   /// dashes. Not the no-data style, which means "disconnected".
   static const notRecorded = FootDotStyle(
     fill: Color(0x00FFFFFF),
-    radius: 10,
+    radius: 9,
     legendRadius: 7,
   );
 
   /// Alert detail: the ring around the zone that triggered (DESIGN-SPEC
-  /// §7.3: 3 px at radius + 7, view-box units; S8D-2's + 5 was for 8
-  /// zones).
+  /// §7.3: 3 px at radius + 5, view-box units, decision 36), painted
+  /// beneath every dot.
   static const triggerRing = Color(0xFFC2410C);
   static const triggerRingWidth = 3.0;
-  static const triggerRingExtra = 7.0;
+  static const triggerRingExtra = 5.0;
 }
 
 /// Temperature sites (DESIGN-SPEC §7.3 alert detail, §8.2 Temperature

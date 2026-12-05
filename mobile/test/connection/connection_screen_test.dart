@@ -158,7 +158,9 @@ void main() {
     await unmount(tester);
   });
 
-  testWidgets('"ยกเลิกการเชื่อมต่อ" disconnects and forgets the insole', (
+  // S10b (BACKLOG 80, decision 5a): the board stays bound; only the
+  // reconnect at start is paused.
+  testWidgets('"ยกเลิกการเชื่อมต่อ" disconnects; the board stays bound', (
     tester,
   ) async {
     final store = MemorySettingsStore();
@@ -167,7 +169,8 @@ void main() {
     expect(store.boundInsole(FootSide.left), 'L1');
     await tapAndRun(tester, 'connect-action-left', const Duration(seconds: 1));
     expect(statusOf(tester, FootSide.left), 'ยังไม่ได้เชื่อมต่อ');
-    expect(store.boundInsole(FootSide.left), isNull);
+    expect(store.boundInsole(FootSide.left), 'L1');
+    expect(store.insolePaused(FootSide.left), isTrue);
     await unmount(tester);
   });
 }

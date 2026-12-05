@@ -124,12 +124,17 @@ BannerView pressureBanner(PressureTabView v) {
       connect: true,
     );
   }
-  return const BannerView(
-    level: PatientLevel.safe,
-    title: 'แรงกดกระจายดีทั้งสองข้าง',
-    line: 'ยังไม่มีจุดใดรับน้ำหนักมากเกินไป',
-  );
+  return safePressureBanner;
 }
+
+/// The Safe banner of the Pressure tab. S10b (BACKLOG 82): "เกินไป" and
+/// "ทั้งสองข้าง" stay on one line.
+final safePressureBanner = BannerView(
+  level: PatientLevel.safe,
+  title: 'แรงกดกระจายดี${keepTogether('ทั้งสองข้าง')}',
+  line:
+      'ยังไม่มีจุดใดรับ${keepTogether('น้ำหนัก')}มาก${keepTogether('เกินไป')}',
+);
 
 /// One row of "จุดที่รับน้ำหนักมากที่สุดตอนนี้".
 @immutable
