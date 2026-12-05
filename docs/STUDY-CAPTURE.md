@@ -48,6 +48,10 @@ Built in S4C (`docs/reports/027-flutter-capture.md`). Code:
    for hours (seen 2 Dec: due 16:22, shown 22:20). Volunteers use this
    phone, not their own, so this is set once by the research team; check
    it is still Unrestricted after any phone update.
+   **Greeting name (IRB: participant codes only):** the app's greeting
+   name stays **"อาสาสมัคร"**. Never type a participant's real name
+   into it. The between-participants clear does not reset it, so check
+   it still reads "อาสาสมัคร" before each participant.
 1. Phone charged. Sound on, media volume up: the cues play on the media
    stream, so they still sound in silent mode. Do Not Disturb off.
 2. Both insoles charged to **at least 80 %**. The pre-check blocks

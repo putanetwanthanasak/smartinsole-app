@@ -275,6 +275,48 @@ out of the repo.
 10. **(optional, BACKLOG 83)** leave the app closed today; note when the
    16:22 reminder arrives.
 
+### Results (2026-12-05 06:48–07:06, run by me over adb at the user's request)
+
+Boards: the bound right simulator (SIM-R-001) on the laptop's USB, and a
+left simulator (SIM-L-001) on battery that was **not** the left board
+bound before (the S11-2 case). The previously bound left board was off.
+Screenshots are kept outside the repo; board addresses are not quoted.
+
+| # | Result | Evidence |
+|---|---|---|
+| 1 | **PASS** | Settings › เวอร์ชัน "1.0.0+8 · รุ่นทดสอบงานวิจัย"; versionCode 8, `firstInstallTime` 2026-10-18 19:20:47 unchanged; Storage counts as in the install record. |
+| 2 | **Re-pair PASS; auto-reconnect FAIL (new bug, below)** | Bluetooth off (`svc bluetooth disable`) → "จับคู่เท้าซ้ายใหม่" → "จับคู่ใหม่": "บลูทูธยังไม่พร้อม", no spinner, card unchanged. Bluetooth on → "ลองอีกครั้ง": "กำลังค้นหาแผ่นรองเท้าเท้าซ้าย…" first, then "จับคู่แผ่นรองเท้าเท้าซ้ายแล้ว", รหัสแผ่น SIM-L-001, กำลังรับข้อมูล; "ใช่ ใช้แผ่นนี้". Right: "bound board id recorded: SIM-R-001" on its first stream (5c). But neither foot reconnected on its own: see "Stuck reconnect scan". |
+| 3 | **PASS** | Bound left off, SIM-L-001 on: log "found <other> (advertised name "SMARTINSOLE-L")" at 06:53:23 and no left connect in the next 3+ min. |
+| 4 | **PASS** | "ยกเลิกการเชื่อมต่อ" (left) → app closed with Back and launched again: Home "เท้าซ้าย ไม่ได้เชื่อมต่อ" after 30 s, card "SIM-L-001 · … · ไม่ได้เชื่อมต่อ · ผู้ใช้ยกเลิกการเชื่อมต่อ"; "เชื่อมต่อเท้าซ้าย" → "เชื่อมต่อแล้ว · แบต 99%". |
+| 5 | **Not testable with the simulators** | The simulator firmware always reports a real percentage (`synth::battery`, 100 → 50 %), never 255, so "USB" and the SI- refusal cannot be shown on the phone. Covered by widget and pre-check tests only. Needs a real board on USB power with no battery. |
+| 6 | **PASS** | Same PRESSURE alert as the before shot (ring "โคนนิ้วก้อยซ้าย"): dots 7 / 10 / 12, ring under the low neighbour, which now sits clear of the high dot; no-data dots readable. My feet › Pressure (left live, right no data): dots, dashed no-data dots and the top-3 row dot readable at font 1.3. Comparison image sent to the user. |
+| 7 | **Finding PASS; Safe banner waiting** | At "ใหญ่มาก" × phone 1.3: list and detail title "พบสิ่งที่ควรให้ / แพทย์ดู", no lone "ดู", no word split. The Safe banner needs both feet streaming; the right board was off (below). Text size set back to "ปกติ". Minor: the list's "ควรทำ … ภายใน 1–2 / วัน" leaves "วัน" alone on the last line (not a word split). |
+| 8 | **PASS** | "ไม่ถ่ายรูป ตอบคำถามอย่างเดียว", redness "มี / ไม่แน่ใจ", others "ไม่มี": step 4 "ไปพบแพทย์หรือพยาบาลภายใน 1–2 วัน", no "ดูรูปที่บันทึกไว้"; Alerts list "ควรทำ: ไปพบแพทย์หรือพยาบาลภายใน 1–2 วัน". (One test FOOT_CHECK_FINDING at 07:03 is now on the phone; the between-participants clear removes it.) |
+| 9 | **Waiting on user** | At 06:51 and 06:53 `dumpsys deviceidle whitelist` did not list the app (Samsung's "Unrestricted" puts it there). The user reports it set; re-check. |
+| 10 | Waiting on user | Optional. |
+
+**Stuck reconnect scan (new, blocks the study start).** At app start
+(02:51) both boards were off; the app started its reconnect scan and kept
+that one scan running. At 06:48 the bound right board was on and
+advertising (seen by the laptop), yet the app's scan had returned **0
+results in 14 332 s** (`dumpsys bluetooth_manager`: "Forced Filter(1) 0/0
+results"). Android downgrades an app's scan that runs longer than 30 min
+to opportunistic, so the board is never seen. Going to the background and
+back did not restart it; turning the phone's Bluetooth off and on did
+(right streaming 06:50:39, "auto-reconnect #1 → streaming after 14377.1
+s"). Study impact: if the app is opened before the insoles are switched
+on and they come on more than 30 min later, they never reconnect on their
+own. Fix (small): restart the reconnect scan before Android's 30-min
+limit (e.g. every 25 min) while a bound foot is still searching, with a
+fake-clock test. Needs a new build (decision: rebuilt +8 or +9).
+
+**Phone sound (STUDY-CAPTURE step 0):** at 06:51 and 07:05 the phone was
+in vibrate mode with the notification stream muted and media volume 0;
+the user reports it fixed; re-check before any sounded alert.
+
+**Greeting:** at 07:00 Home still read "สวัสดี คุณม่อน"; the user is
+setting "อาสาสมัคร".
+
 ## 7. Spec review
 
 | # | Severity | File:line | Mismatch (summary of the reviewer's text) | Resolution |
@@ -297,7 +339,9 @@ Spec gaps the reviewer listed: now in §10.2: a board is bound when found (closi
    (`lib/storage/test_data.dart`), so **the board binding, paused flag,
    sound, text size, reminder and greeting name all stay**. It does
    remove the quiet-standing baselines, so each participant records a new
-   one; the greeting name may need changing by hand.
+   one. The greeting name stays "อาสาสมัคร" for every participant (user,
+   2026-12-05: IRB allows codes only, never a real name; STUDY-CAPTURE
+   step 0). No code change.
 3. **BACKLOG 88 / 89:** the user confirms 6 FSRs per foot and runs the
    1 kΩ bench test at 75 and 200 kPa when an FSR is wired.
 
@@ -305,7 +349,9 @@ Spec gaps the reviewer listed: now in §10.2: a board is bound when found (closi
 
 - +9: expert text changes (Appendix A), out of scope here.
 - BACKLOG 84 (group header icon) after the study.
-- The Note 10 "after" dot screenshots come from checkpoint item 6.
+- Stuck reconnect scan (§6 results): fix and rebuild before the study.
+- Checkpoint items 2 (auto-reconnect), 5 (real board on USB), 7 (Safe
+  banner, both feet), 9 and 10 still open.
 
 ## 10. Build numbers on the study phone
 

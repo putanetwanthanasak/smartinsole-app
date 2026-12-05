@@ -2080,6 +2080,23 @@ Decide whether the study procedure runs the clear between participants.
 **Decision (user, 2026-12-05):** run "Clear app database (test data)"
 after each participant, only after export, `load_capture.py check` PASS,
 backup and Delete from phone (STUDY-CAPTURE, Export step 6). The clear
-never touches settings (binding, sound, name…); the greeting name is
-changed by hand if needed.
+never touches settings (binding, sound, name…). The greeting name stays
+"อาสาสมัคร" for every participant, never a real name (IRB: codes only;
+STUDY-CAPTURE step 0).
 
+
+## 91. A reconnect scan that runs longer than 30 min never finds a board that comes on later **(found at the S10b Note 10 checkpoint, report 046 §6, 2026-12-05)** — OPEN — fix before the study
+
+The app was started at 02:51 with both boards off. Its reconnect scan
+kept running, unchanged, for 4 h. At 06:48 the bound right board was on
+and advertising (seen by the laptop), but the scan had returned 0
+results (`dumpsys bluetooth_manager`: "Forced Filter(1) 0/0 results",
+14 332 s). Android downgrades an app's BLE scan that runs longer than
+30 min to opportunistic. Background and foreground did not restart it.
+Turning the phone's Bluetooth off and on did (streaming 2 s later).
+Study impact: opening the app before switching the insoles on, and
+switching them on more than 30 min later, leaves both feet unconnected
+with no message. Fix: restart the shared scan before 30 min (for
+example every 25 min) while a bound foot is still searching; fake-clock
+test. Until fixed: switch the insoles on before opening the app, or
+toggle Bluetooth.
