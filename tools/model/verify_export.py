@@ -151,12 +151,18 @@ def verify(folder: Path, quiet: bool = False) -> tuple[list[str], dict]:
     # The on-device check: preprocess the rows as the app does.
     window = np.asarray(preprocess.apply(check["rows"], check["baseline"], norm["min"], norm["max"]),
                         dtype=np.float32)
-    dw = float(np.max(np.abs(window - np.asarray(check["window"], dtype=np.float32))))
+    want = np.asarray(check["window"], dtype=np.float32)
+    # The app's _maxDiff: a length mismatch is an infinite difference (no
+    # numpy broadcasting).
+    dw = float(np.max(np.abs(window - want))) if want.shape == window.shape else float("inf")
     if dw > WINDOW_TOL:
         problems.append(f"check.json window differs by {dw} (> {WINDOW_TOL})")
     probs, emb = run(interp, window)
-    dp = float(np.max(np.abs(probs - np.asarray(check["gait_probs"]))))
-    de = float(np.max(np.abs(emb - np.asarray(check["gait_embedding"]))))
+    def max_diff(got: np.ndarray, want: list) -> float:
+        w = np.asarray(want, dtype=np.float64)
+        return float(np.max(np.abs(got - w))) if w.shape == got.shape else float("inf")
+    dp = max_diff(probs, check["gait_probs"])
+    de = max_diff(emb, check["gait_embedding"])
     if dp > OUTPUT_TOL or de > OUTPUT_TOL:
         problems.append(f"check.json outputs differ by {max(dp, de)} (> {OUTPUT_TOL})")
     if abs(float(np.sum(probs)) - 1) > 1e-4:
@@ -209,6 +215,14 @@ def selftest() -> bool:
         lambda n: n["max"].__setitem__(3, n["min"][3])))), "a max not above its min is refused")
     expect(any("window differs" in p for p in tampered(norm_edit(
         lambda n: n["max"].__setitem__(0, n["max"][0] * 2)))), "another min/max fails the check window")
+
+    def short_check(d: Path):
+        c = json.loads((d / "check.json").read_text())
+        c["window"] = c["window"][:1]
+        c["gait_probs"] = c["gait_probs"][:1]
+        (d / "check.json").write_text(json.dumps(c))
+    expect(any("window differs" in p for p in tampered(short_check)),
+           "a check.json of the wrong length fails (no broadcasting)")
 
     def drop(d: Path):
         (d / "check.json").unlink()
