@@ -83,7 +83,10 @@ def write_summary(run_root: Path) -> Path:
          f"({', '.join(s['code'] for s in run['subjects'])}); baselines: "
          + ", ".join(sorted({s['baseline'] for s in run['subjects']}))
          + f"; trim {run['trim_s']} s at each end of every trial; window filters "
-         f"{', '.join(run['filters'])}.", "",
+         f"{', '.join(run['filters'])}."
+         + ("" if run.get("inner_validation", True) else
+            f" **Only {len(run['subjects'])} subjects: no inner validation subject, so no early "
+            "stopping; every fold trained for a fixed number of epochs.**"), "",
          "Accuracy and macro-F1 are per held-out subject, then mean ± SD over subjects "
          "(percent). *Rules* = the frozen app's rule-based classifier on the same windows "
          "(\"no result\" counts as wrong; it never says rotated_foot). *Rules cov.* = windows "

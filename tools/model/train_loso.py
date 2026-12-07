@@ -170,15 +170,19 @@ def run_config(subjects, kind, cfg: dict, out: Path, model_input: dict, min_conf
     W, stride = model_input["windowSamples"], model_input["strideSamples"]
     ch = dataset.channel_indices(cfg["channels"], model_input)
     S = len(subjects)
-    if S < 3:
-        raise SystemExit("LOSO with an inner validation subject needs at least 3 subjects")
+    if S < 2:
+        raise SystemExit("LOSO needs at least 2 subjects")
+    # With 2 subjects there is nobody left for an inner validation subject:
+    # train on the other one for exactly --epochs, no early stopping
+    # (rehearsal pipeline tests only; the study has about 12).
+    use_val = S >= 3
     out.mkdir(parents=True)
     folds, histories = [], {}
     pooled = {"y": [], "probs": [], "rules": []}
     t_cfg = time.time()
     for h in range(S if max_folds is None else min(S, max_folds)):
         t0 = time.time()
-        val = (h + 1) % S
+        val = (h + 1) % S if use_val else None
         fit_idx = [i for i in range(S) if i != h]
         train = [i for i in fit_idx if i != val]
         # The held-out subject never reaches the Min-Max fit or training.
@@ -186,7 +190,7 @@ def run_config(subjects, kind, cfg: dict, out: Path, model_input: dict, min_conf
         mins, maxs = dataset.fit_minmax(subjects, fit_idx)
         normed = {(si, ti): dataset.normalize(tr.rows, mins, maxs)
                   for si, s in enumerate(subjects) for ti, tr in enumerate(s.trials)}
-        wv = dataset.windows(subjects, [val], W, stride, filt=cfg["filter"])
+        wv = dataset.windows(subjects, [val] if use_val else [], W, stride, filt=cfg["filter"])
         wt = dataset.windows(subjects, [h], W, stride, filt=cfg["filter"])
         xv = dataset.gather(subjects, wv, normed, W, ch)
         xt = dataset.gather(subjects, wt, normed, W, ch)
@@ -203,7 +207,7 @@ def run_config(subjects, kind, cfg: dict, out: Path, model_input: dict, min_conf
                            for si in train for ti, tr in enumerate(subjects[si].trials)
                            for r in np.unique(tr.run[tr.run >= 0])}
             w = dataset.windows(subjects, train, W, stride, offsets, filt=cfg["filter"])
-            assert not np.isin(w.subject, [h, val]).any()
+            assert not np.isin(w.subject, [h] + ([val] if use_val else [])).any()
             x = dataset.gather(subjects, w, normed, W, ch)
             if cfg["augment"]:
                 x = aug_mod.augment(x, rng)
@@ -213,7 +217,9 @@ def run_config(subjects, kind, cfg: dict, out: Path, model_input: dict, min_conf
             vl, va = tm.evaluate(xv, wv.y, batch_size=256, verbose=0) if len(wv.y) else (float("nan"),) * 2
             hist.append({"epoch": epoch, "loss": r.history["loss"][0],
                          "acc": r.history["accuracy"][0], "val_loss": vl, "val_acc": va})
-            if vl < best - 1e-4:
+            if not use_val:
+                best_epoch, best_w = epoch, None  # the last epoch's weights
+            elif vl < best - 1e-4:
                 best, best_epoch, best_w, wait = vl, epoch, model.get_weights(), 0
             else:
                 wait += 1
@@ -223,7 +229,8 @@ def run_config(subjects, kind, cfg: dict, out: Path, model_input: dict, min_conf
             model.set_weights(best_w)
         probs = predict(model, xt)
         sc = score(wt.y, probs, wt.rules, min_conf)
-        fold = {"subject": subjects[h].code, "val_subject": subjects[val].code,
+        fold = {"subject": subjects[h].code,
+                "val_subject": subjects[val].code if use_val else None,
                 "minmax_subjects": [subjects[i].code for i in fit_idx],
                 "train_subjects": [subjects[i].code for i in train],
                 "train_windows_last_epoch": int(len(w.y)), "best_epoch": best_epoch,
@@ -374,7 +381,11 @@ def main(argv: list[str]) -> int:
            "subjects": [{"code": s.code, "baseline": s.baseline_source} for s in subjects],
            "sessions": [str(p) for p in find_sessions(a.sessions)],
            "filters": filters, "sensitivity_triggered": triggered,
-           "model_input_version": model_input["version"], "trim_s": a.trim_s}
+           "model_input_version": model_input["version"], "trim_s": a.trim_s,
+           "inner_validation": len(subjects) >= 3}
+    if len(subjects) < 3:
+        log(f"only {len(subjects)} subjects: no inner validation subject, every fold trains "
+            f"for exactly {a.epochs} epochs")
     (run_root / "run.json").write_text(json.dumps(run, indent=2) + "\n")
     for filt in filters:
         for chs in a.channels.split(","):
