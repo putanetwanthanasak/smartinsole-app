@@ -2112,3 +2112,36 @@ test with a board switched on 4 h later fails without the refresh
 (`LinkSearching`) and passes with it. On the Note 10 the long-wait check
 was stopped by the user after 16 min (2026-12-05), before it could show
 the 30-min case: SR checklist item 18.
+
+
+## 92. Model A study run, when the study data exists **(found in ML-1, report 047)** — OPEN — after IRB and data collection
+
+The ML-1 pipeline (`tools/model/`) has run only on SYNTHETIC and
+REHEARSAL data, whose numbers say nothing about real gait. When the SI-
+sessions are exported: `load_capture.py check` on every session (a
+session without a trial-00 baseline cannot be used), then
+`uv run tools/model/train_loso.py <study folder> --seeds 1,2,3` (about
+2.5 h on the laptop; about twice that if the walking filter triggers the
+sensitivity run), read `windows.md` first, then `summary.md`, then
+`export_model_a.py --from-run`. The exported files stay outside git until
+the consent form and IRB are checked (mobile/CLAUDE.md).
+
+## 93. ML-1 spec gaps written down **(found by the ML-1 spec review, report 047 §5)** — OPEN — decide before the thesis tables
+
+DATA-CONTRACT §7 is silent on these; the pipeline does the following:
+(a) a fold's Min-Max includes the inner validation subject (only the
+held-out subject is excluded; decision 4a); (b) `--rehearsal-baseline`
+bypasses the baseline function, for TEST- codes only; (c) the 10 MB size
+limit is checked as 10 MiB; (d) the rules replay restarts at each trial
+and does not model the app's `usable`/stale snapshot check (gap-free runs
+stand in for it). Write the chosen reading into §7.1/§7.5 when the
+contract is next touched.
+
+## 94. A trained Model A has never run on a phone **(found in ML-1, report 047)** — OPEN — needs a post-study build (not decided)
+
+The app is frozen at 1.0.0+9 and its release slot is empty. The export is
+checked by `verify_export.py` (a Python mirror of the app's loader and
+on-device check), and laptop TFLite inference takes 0.09 ms, but the
+§7.5 phone figure (≤ 100 ms) and the drop-in itself need a separate
+post-study build with the files in `mobile/assets/models/`. Whether to
+make one is the user's decision.
