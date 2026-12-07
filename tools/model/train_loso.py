@@ -27,8 +27,10 @@ table and figure.
 
 Window filter (--filter): walking (default; the app's own condition), all,
 or auto = walking, plus all as a sensitivity check when the walking
-filter removes more than --sensitivity-loss (20 %) of any class's windows,
-pooled or for any one subject (user decision 2026-12-07).
+filter removes more than --sensitivity-loss (20 %) of any class's windows
+over all subjects (user decision 2026-12-07; --sensitivity-scope subject
+also triggers on any one subject's class; such cells are flagged in
+windows.md either way).
 """
 
 from __future__ import annotations
@@ -272,9 +274,12 @@ def run_config(subjects, kind, cfg: dict, out: Path, model_input: dict, min_conf
 
 # --- Main ---------------------------------------------------------------------
 
-def write_counts(subjects, counts: dict, run_root: Path, kind: str, threshold: float) -> bool:
+def write_counts(subjects, counts: dict, run_root: Path, kind: str, threshold: float,
+                 scope: str = "pooled") -> bool:
     """windows.csv / windows.md; True when the walking filter removes more
-    than [threshold] of a class's windows, pooled or for any subject."""
+    than [threshold] of a class's windows: pooled over the subjects (scope
+    "pooled", the default), or also for any one subject (scope "subject").
+    Cells over the threshold are flagged either way."""
     with (run_root / "windows.csv").open("w", newline="") as f:
         wr = csv.writer(f)
         wr.writerow(["kind", "subject", "class", "windows_all", "windows_walking", "lost_pct",
@@ -294,8 +299,9 @@ def write_counts(subjects, counts: dict, run_root: Path, kind: str, threshold: f
             v = counts[(s.code, g)]
             lost = 100 * (1 - v["walking"] / v["all"]) if v["all"] else 0.0
             flag = " **!**" if lost > threshold * 100 else ""
-            triggered |= lost > threshold * 100
-            cells.append(f"{v['walking']} / {v['all']} ({lost:.0f} %){flag}")
+            if scope == "subject":
+                triggered |= lost > threshold * 100
+            cells.append(f"{v['walking']} / {v['all']} ({lost:.1f} %){flag}")
         lines.append(f"| {s.code} | " + " | ".join(cells) + " |")
     pooled = []
     for g in GAITS:
@@ -303,11 +309,13 @@ def write_counts(subjects, counts: dict, run_root: Path, kind: str, threshold: f
         wk = sum(counts[(s.code, g)]["walking"] for s in subjects)
         lost = 100 * (1 - wk / a) if a else 0.0
         triggered |= lost > threshold * 100
-        pooled.append(f"{wk} / {a} ({lost:.0f} %)")
+        pooled.append(f"{wk} / {a} ({lost:.1f} %)" + (" **!**" if lost > threshold * 100 else ""))
     lines.append("| **all** | " + " | ".join(pooled) + " |")
     trimmed = sum(v["trimmed_rows"] for v in counts.values())
     lines += ["", f"Rows removed by the trim: {trimmed} in total.",
-              f"**!** = more than {threshold * 100:.0f} % lost: "
+              f"**!** = more than {threshold * 100:.0f} % lost. The sensitivity check runs when "
+              + ("any class's pooled row" if scope == "pooled" else "any cell")
+              + f" is over {threshold * 100:.0f} %: "
               + ("the sensitivity check (filter `all`) runs too." if triggered
                  else "none, so no sensitivity check is needed.")]
     (run_root / "windows.md").write_text("\n".join(lines) + "\n")
@@ -323,6 +331,8 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--seeds", default="1")
     ap.add_argument("--filter", default="auto", choices=["auto", "walking", "all"])
     ap.add_argument("--sensitivity-loss", type=float, default=0.20)
+    ap.add_argument("--sensitivity-scope", default="pooled", choices=["pooled", "subject"],
+                    help="pooled: a class over all subjects (default); subject: also any one subject")
     ap.add_argument("--trim-s", type=float, default=3.0)
     ap.add_argument("--epochs", type=int, default=60)
     ap.add_argument("--patience", type=int, default=8)
@@ -354,7 +364,8 @@ def main(argv: list[str]) -> int:
         + ", ".join(f"{s.code} ({s.baseline_source})" for s in subjects))
     W, stride = model_input["windowSamples"], model_input["strideSamples"]
     counts = dataset.window_counts(subjects, W, stride)
-    triggered = write_counts(subjects, counts, run_root, kind, a.sensitivity_loss)
+    triggered = write_counts(subjects, counts, run_root, kind, a.sensitivity_loss,
+                             a.sensitivity_scope)
     filters = {"auto": ["walking"] + (["all"] if triggered else []),
                "walking": ["walking"], "all": ["all"]}[a.filter]
     log(f"window filters: {filters}" + (" (sensitivity check triggered)" if triggered else ""))
