@@ -142,11 +142,11 @@ def foot_signal(n: int, t0_phase: float, p: dict, side: str, gait: str | None,
     swing = np.sin(np.pi * sw)
     pitch_rate = 250.0 * np.sin(2 * np.pi * sw) * (~in_stance)
     yaw = math.radians(m["yaw_deg"])
-    fwd = 0.7 * swing * np.sin(2 * np.pi * sw)
+    fwd = 1.4 * swing * np.sin(2 * np.pi * sw)
     accel = np.stack([
         tilt[0] + fwd * math.cos(yaw),
         tilt[1] + fwd * math.sin(yaw),
-        1.0 + 0.5 * swing * np.cos(2 * np.pi * sw) - 0.15 * in_stance * np.exp(-((sp - 0.05) / 0.05) ** 2),
+        1.0 + 0.9 * swing * np.cos(2 * np.pi * sw) + 0.6 * in_stance * np.exp(-((sp - 0.03) / 0.04) ** 2),
     ], axis=1)
     gyro = np.stack([
         40.0 * swing * math.sin(yaw),
