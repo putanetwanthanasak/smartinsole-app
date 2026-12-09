@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../settings/settings_providers.dart';
 import '../../ble/ble_data_source.dart';
 import '../../ble/ble_protocol.dart';
 import '../../ble/ble_hub.dart';
@@ -105,6 +106,11 @@ class _DebugBleScreenState extends ConsumerState<DebugBleScreen> {
     for (final side in FootSide.values) {
       final source = ref.read(insoleSourceProvider(side));
       text.writeln(_summary(source, now));
+      final store = ref.read(settingsStoreProvider);
+      text.writeln(
+        '  bound ${store.boundBoardId(side) ?? '—'} · '
+        '${store.boundInsole(side) ?? 'none'}',
+      );
     }
     text
       ..writeln('---')
@@ -198,6 +204,8 @@ String problemMessageTh(LinkProblem p, FootSide slot) => switch (p.kind) {
     'อ่านค่าปรับเทียบของแผ่นรองเท้าไม่ได้ จึงคำนวณแรงกดไม่ได้',
   ProblemKind.notAnInsole => 'อุปกรณ์นี้ไม่ใช่แผ่นรองเท้า SmartInsole',
   ProblemKind.inUseByOtherFoot => 'แผ่นรองเท้านี้เชื่อมต่อเป็นอีกข้างอยู่แล้ว',
+  ProblemKind.otherBoard =>
+    'ไม่ใช่แผ่นรองเท้าที่จับคู่ไว้ (จับคู่ใหม่ได้ที่ส่วนผู้วิจัย)',
 };
 
 /// Shown while streaming once no packet has arrived for this long. Display
@@ -417,14 +425,15 @@ class _ScanCard extends StatelessWidget {
   }
 }
 
-class _FootCard extends StatelessWidget {
+class _FootCard extends ConsumerWidget {
   const _FootCard({required this.source, required this.now});
 
   final BleDataSource source;
   final DateTime now;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final store = ref.watch(settingsStoreProvider);
     final state = source.state;
     final st = source.stats;
     final side = source.side;
@@ -503,13 +512,20 @@ class _FootCard extends StatelessWidget {
             _kv('device', source.deviceId ?? '—'),
             _kv('name', '"${st.advertisedName ?? ''}" (display only)'),
             _kv('calibration', st.calibrationDeviceId ?? '—'),
+            // S10b (BACKLOG 80): the board this foot is bound to.
+            _kv(
+              'bound',
+              '${store.boundBoardId(source.side) ?? '—'} · '
+                  '${store.boundInsole(source.side) ?? 'none'}'
+                  '${store.insolePaused(source.side) ? ' · paused by user' : ''}',
+            ),
             _kv('format', formatLine(st)),
             _kv(
               'status',
               status == null
                   ? '—'
                   : 'side ${status.footSide.name} · fw ${status.fwMajor}.'
-                        '${status.fwMinor} · ${status.batteryPct} % '
+                        '${status.fwMinor} · ${batteryText(status.batteryPct)} '
                         '(${status.batteryMv} mV) · ${status.state.name} · '
                         'error ${status.errorCode}',
             ),

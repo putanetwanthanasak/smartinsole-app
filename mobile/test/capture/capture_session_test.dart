@@ -183,6 +183,8 @@ void main() {
         final feet = j['feet']! as Map<String, Object?>;
         final l = feet['L']! as Map<String, Object?>;
         expect(l['batteryStartPct'], 90);
+        expect(l['externalPowerStart'], isFalse);
+        expect(l['externalPowerEnd'], isFalse);
         expect(l['firmware'], '1.2');
         expect((l['calibration']! as Map)['deviceId'], 'L-001');
         rig.dispose();
@@ -526,6 +528,58 @@ void main() {
       expect(precheckIssues(view(battery: 79), hasCalibration: true), [
         'battery 79 % < 80 %',
       ]);
+    });
+
+    // S10b: battery_pct 255 = no battery (USB power).
+    test('USB power: refused for SI-, allowed for TEST-', () {
+      final usb = view(battery: 255);
+      expect(precheckIssues(usb, hasCalibration: true), [
+        'no battery (USB power): SI- captures need the insole on its '
+            'battery; TEST- captures are allowed',
+      ]);
+      expect(
+        precheckIssues(usb, hasCalibration: true, rehearsal: true),
+        isEmpty,
+      );
+      // 255 is not a charge level above 80 %.
+      expect(
+        precheckIssues(usb, hasCalibration: true, rehearsal: false),
+        isNotEmpty,
+      );
+      // A low battery stays refused for TEST- too.
+      expect(
+        precheckIssues(
+          view(battery: 79),
+          hasCalibration: true,
+          rehearsal: true,
+        ),
+        ['battery 79 % < 80 %'],
+      );
+    });
+
+    test('a -TEST calibration: refused for SI-, allowed for TEST-', () {
+      expect(
+        precheckIssues(view(), hasCalibration: true, calibrationId: 'R-TEST'),
+        [
+          'test board (R-TEST): SI- captures need the study board; '
+              'TEST- captures are allowed',
+        ],
+      );
+      expect(
+        precheckIssues(
+          view(),
+          hasCalibration: true,
+          calibrationId: 'R-TEST',
+          rehearsal: true,
+        ),
+        isEmpty,
+      );
+      expect(
+        precheckIssues(view(), hasCalibration: true, calibrationId: 'SI-R-01'),
+        isEmpty,
+      );
+      // The simulator's test vectors' id ("TEST-N6") is not a test board.
+      expect(isTestBoard('TEST-N6'), isFalse);
     });
 
     test('blocks a stale foot, a wrong FSR count, no calibration', () {

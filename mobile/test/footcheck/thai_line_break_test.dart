@@ -12,6 +12,7 @@ import 'package:smartinsole/text/thai_break.dart';
 import 'package:smartinsole/ui/screens/alerts/alert_view.dart';
 import 'package:smartinsole/ui/clock.dart';
 import 'package:smartinsole/ui/screens/foot_check/foot_check_copy.dart';
+import 'package:smartinsole/ui/screens/my_feet/my_feet_copy.dart';
 import 'package:smartinsole/ui/theme/typography.dart';
 
 /// Thai word breaking split "ไม่แน่ใจ", "ตั้งเวลา" and "แพทย์ดู" across
@@ -114,6 +115,72 @@ void main() {
       AppText.pageTitle,
     );
   });
+
+  // S10b (BACKLOG 82, 85): at every app text size ("ปกติ" 1, "ใหญ่" 22/18,
+  // "ใหญ่มาก" 26/18), each with the phone font at 1.0 and 1.3, from a
+  // 320 dp phone up.
+  const appScales = [1.0, 22 / 18, 26 / 18, 1.3, 1.3 * 22 / 18, 1.3 * 26 / 18];
+  void expectTogetherAtEverySize(
+    String text,
+    String phrase,
+    TextStyle style,
+    List<double> lineWidths,
+  ) {
+    expect(text, contains(phrase));
+    for (final scale in appScales) {
+      for (final w in lineWidths) {
+        expect(
+          linesOf(text, phrase, style, w, scale),
+          1,
+          reason: '"$phrase" split at width $w, scale $scale',
+        );
+      }
+    }
+  }
+
+  test('"แพทย์ดู" stays together in the finding title (BACKLOG 85)', () {
+    final pageWidths = [for (var w = 272.0; w <= 400; w += 1) w];
+    final finding = copyOf(
+      StoredAlert(
+        id: 1,
+        kind: AlertKind.footCheckFinding,
+        level: 3,
+        patientLevel: PatientLevel.careful,
+        atMs: 0,
+        localDate: '2026-12-02',
+      ),
+    );
+    for (final t in [FootCheckCopy.foundTitle, finding.title]) {
+      expectTogetherAtEverySize(t, 'แพทย์$wjดู', AppText.pageTitle, pageWidths);
+      expectTogetherAtEverySize(
+        t,
+        'แพทย์$wjดู',
+        AppText.bodyStrong,
+        pageWidths,
+      );
+    }
+  });
+
+  test(
+    'the My feet Safe banner keeps "เกินไป" and "ทั้งสองข้าง" (BACKLOG 82)',
+    () {
+      // Banner text: the screen less 144 dp (216 on a 360 dp phone).
+      final bannerWidths = [for (var w = 176.0; w <= 340; w += 1) w];
+      final b = safePressureBanner;
+      expectTogetherAtEverySize(
+        b.line,
+        keepTogether('เกินไป'),
+        AppText.secondary,
+        bannerWidths,
+      );
+      expectTogetherAtEverySize(
+        b.title,
+        keepTogether('ทั้งสองข้าง'),
+        AppText.button,
+        bannerWidths,
+      );
+    },
+  );
 
   // S10: every site name with its side, in the TEMP_DELTA detail and the
   // pressure details (the BACKLOG 69 case was "ส้นเท้า / ด้านนอก").
@@ -271,6 +338,24 @@ void main() {
         'ตั้งเวลา',
         AppText.secondary,
       ),
+      isTrue,
+    );
+    // S10b: the BACKLOG 82 and 85 texts as the +7 build had them.
+    bool splitsAtAppSizes(String text, String phrase, TextStyle style) => [
+      for (final scale in appScales)
+        for (var w = 176.0; w <= 400; w += 1)
+          linesOf(text, phrase, style, w, scale)!,
+    ].any((n) => n > 1);
+    expect(
+      splitsAtAppSizes(
+        'ยังไม่มีจุดใดรับน้ำหนักมากเกินไป',
+        'เกินไป',
+        AppText.secondary,
+      ),
+      isTrue,
+    );
+    expect(
+      splitsAtAppSizes('พบสิ่งที่ควรให้แพทย์ดู', 'แพทย์ดู', AppText.pageTitle),
       isTrue,
     );
   });

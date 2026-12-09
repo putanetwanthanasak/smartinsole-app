@@ -30,7 +30,7 @@ abstract final class BleOpcode {
 }
 
 abstract final class SensorLayout {
-  /// FSR (Velostat) channels on the study insole (DATA-CONTRACT v1.7 §3.1,
+  /// FSR (thin-film FSR, FSR 402-style) channels on the study insole (DATA-CONTRACT v1.7 §3.1,
   /// one per site of `shared/sensor_layout.json`; v1.6 had 8). The parser
   /// reads any N from the calibration blob; the connect sequence refuses an
   /// insole whose N is not this (`calibrationFsrCount`), so no zone is ever
@@ -128,7 +128,20 @@ abstract final class TempLayout {
 
 abstract final class StatusLayout {
   static const packetBytes = 8;
+
+  /// `battery_pct` of a board with no battery, on external (USB) power;
+  /// it sends `battery_mv` 0 (DATA-CONTRACT §3.3, v1.6 addendum 2).
+  static const externalPowerPct = 255;
 }
+
+/// True when [batteryPct] means "no battery, USB power" (not a level).
+bool isExternalPower(int? batteryPct) =>
+    batteryPct == StatusLayout.externalPowerPct;
+
+/// A battery level as shown anywhere in the app: "92%", or "USB" for a
+/// board on external power (never "255%").
+String batteryText(int batteryPct) =>
+    isExternalPower(batteryPct) ? 'USB' : '$batteryPct%';
 
 abstract final class Scaling {
   static const accelLsbPerG = 4096.0;

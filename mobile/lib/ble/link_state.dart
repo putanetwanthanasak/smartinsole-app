@@ -132,6 +132,11 @@ enum ProblemKind {
 
   /// The other foot is already bound to this insole.
   inUseByOtherFoot,
+
+  /// A board of this foot, but not the one bound to it: its address or
+  /// calibration `device_id` differs (S10b, BACKLOG 80). Refused before
+  /// START, like [wrongSide]; Researcher › re-pair binds another board.
+  otherBoard,
 }
 
 enum ConnectStep {

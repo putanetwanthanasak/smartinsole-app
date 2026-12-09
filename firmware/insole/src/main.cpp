@@ -1,5 +1,5 @@
 // SmartInsole firmware for the hardware team's real insole (FW-1, report
-// 043): ESP32-C3, 8 Velostat pads (6 read, contract v1.7) through a
+// 043): ESP32-C3, 8 pressure sensors (6 read, contract v1.7) through a
 // 16-channel mux, MPU6050.
 // Same BLE protocol core as the simulator (../simulator/lib/insole_core).
 // One board = one foot, chosen at build time (platformio.ini envs).

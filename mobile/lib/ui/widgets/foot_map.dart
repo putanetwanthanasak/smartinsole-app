@@ -265,6 +265,20 @@ class _FootPainter extends CustomPainter {
 
     paintFootOutline(canvas, side, dashed: dashedOutline);
 
+    // The trigger ring goes beneath every dot (decision 36): a neighbour
+    // inside its reach is painted over it, never covered by it.
+    final ring = ringChannel;
+    if (ring != null && ring < styles.length) {
+      canvas.drawCircle(
+        footLayout.zones[ring].position(side),
+        styles[ring].radius + FootDotColors.triggerRingExtra,
+        Paint()
+          ..color = FootDotColors.triggerRing
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = FootDotColors.triggerRingWidth,
+      );
+    }
+
     for (var c = 0; c < styles.length; c++) {
       final style = styles[c];
       final center = footLayout.zones[c].position(side);
@@ -285,17 +299,6 @@ class _FootPainter extends CustomPainter {
       } else {
         canvas.drawCircle(center, style.radius, stroke);
       }
-    }
-    final ring = ringChannel;
-    if (ring != null && ring < styles.length) {
-      canvas.drawCircle(
-        footLayout.zones[ring].position(side),
-        styles[ring].radius + FootDotColors.triggerRingExtra,
-        Paint()
-          ..color = FootDotColors.triggerRing
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = FootDotColors.triggerRingWidth,
-      );
     }
     canvas.restore();
   }

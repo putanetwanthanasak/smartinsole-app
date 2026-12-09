@@ -29,6 +29,13 @@ class BleHub {
   static const maxScanStarts = 4;
   static const scanStartWindow = Duration(seconds: 30);
 
+  /// Android downgrades an app's scan that has run for 30 min to
+  /// opportunistic: it then reports nothing unless another app scans
+  /// (BACKLOG 91: a scan started with the boards off found the bound board
+  /// 4 h later only after Bluetooth was turned off and on). The scan is
+  /// restarted before that, for as long as someone still needs it.
+  static const scanRefreshAfter = Duration(minutes: 25);
+
   /// A sighting this recent means the insole is advertising right now.
   static const freshSighting = Duration(seconds: 3);
 
@@ -45,6 +52,7 @@ class BleHub {
   bool _scanBusy = false;
   final _scanStarts = <DateTime>[];
   Timer? _scanRetry;
+  Timer? _scanRefresh;
 
   final _seen = <String, SeenInsole>{};
   final _sightings = StreamController<SeenInsole>.broadcast();
@@ -121,7 +129,10 @@ class BleHub {
     };
     if (next == _readiness) return;
     _readiness = next;
-    if (next != BleReadiness.ready) _scanning = false;
+    if (next != BleReadiness.ready) {
+      _scanning = false;
+      _scanRefresh?.cancel();
+    }
     _readinessChanges.add(next);
     _syncScan();
   }
@@ -155,7 +166,10 @@ class BleHub {
         await central.startScan(serviceUuid: BleUuids.service);
         _scanning = true;
         log.add('scan started');
+        _scanRefresh?.cancel();
+        _scanRefresh = Timer(scanRefreshAfter, _refreshScan);
       } else {
+        _scanRefresh?.cancel();
         await central.stopScan();
         _scanning = false;
         log.add('scan stopped');
@@ -176,6 +190,30 @@ class BleHub {
     if (_scanStarts.length < maxScanStarts) return Duration.zero;
     return _scanStarts.first.add(scanStartWindow).difference(t) +
         const Duration(milliseconds: 100);
+  }
+
+  /// Stops and starts the scan again (see [scanRefreshAfter]). The start
+  /// goes through [_syncScan], so it keeps to the scan start limit.
+  Future<void> _refreshScan() async {
+    if (!_scanning) return;
+    if (_scanBusy) {
+      _scanRefresh = Timer(const Duration(seconds: 1), _refreshScan);
+      return;
+    }
+    _scanBusy = true;
+    try {
+      await central.stopScan();
+    } on BleException catch (e) {
+      log.add('scan refresh: stop failed: ${e.message}');
+    } finally {
+      _scanning = false;
+      _scanBusy = false;
+    }
+    log.add(
+      'scan refresh: restarting after ${scanRefreshAfter.inMinutes} min '
+      '(Android stops reporting at 30 min)',
+    );
+    await _syncScan();
   }
 
   void _scheduleScanRetry(Duration wait, String why) {
@@ -233,6 +271,7 @@ class BleHub {
 
   void dispose() {
     _scanRetry?.cancel();
+    _scanRefresh?.cancel();
     if (_scanning) unawaited(central.stopScan().then((_) {}, onError: (_) {}));
     _adapterSub?.cancel();
     if (_started) _sightingSub.cancel();

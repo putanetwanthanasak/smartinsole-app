@@ -1,6 +1,6 @@
 // TARE (opcode 0x05) on the real insole: the mean of each channel over one
 // second with nothing on the insole becomes its offset_adc (contract §5.1).
-// The Velostat sensors read a finite, drifting value unloaded (report 043),
+// The pressure sensors read a finite, drifting value unloaded (report 043),
 // so TARE is done at the start of every session, not once.
 //
 // If any channel moves more than kMaxSpreadCounts during the window (the

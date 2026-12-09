@@ -1,4 +1,4 @@
-// The 6 FSR (Velostat) sites the contract reads (v1.7; the insole's other
+// The 6 FSR (thin-film FSR, FSR 402-style) sites the contract reads (v1.7; the insole's other
 // 2 pads stay unread) through the 16-channel mux into one ADC1 pin.
 // Each reading becomes the contract's wire unit (adc_units.h): the divider
 // voltage in counts of 3.3 V, from the chip's factory calibration, with the

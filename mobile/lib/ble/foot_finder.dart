@@ -25,6 +25,15 @@ import 'packets.dart';
 /// it ends after [wrongSideGrace] unless another candidate turns up (with
 /// both insoles on, the other foot's may simply be seen first).
 ///
+/// Board binding (S10b, BACKLOG 80, user decision): once a foot has a
+/// board, it is that board only. The address ([recall]) and calibration
+/// `device_id` ([recallBoard]) are remembered at pairing; [find] then tries
+/// only the bound address, and the source refuses a board whose
+/// calibration id differs ([ProblemKind.otherBoard], before START). A
+/// binding from before S10b (address only) records its id at the next
+/// stream. The patient's [disconnect] pauses reconnecting but keeps the
+/// board bound; only Researcher's [repair] clears it.
+///
 /// It also follows every automatic reconnect of this foot (at app start and
 /// after a lost link) in [reconnects] and in the BLE event log, so S9 can
 /// measure them (BACKLOG 45).
@@ -35,9 +44,17 @@ class FootFinder implements FootConnector {
     required this.now,
     required this.recall,
     required this.remember,
+    String? Function()? recallBoard,
+    Future<void> Function(String? calibrationId)? rememberBoard,
+    bool Function()? paused,
+    Future<void> Function(bool paused)? setPaused,
     this.window = defaultWindow,
     this.wrongSideGrace = defaultWrongSideGrace,
-  }) {
+  }) : recallBoard = recallBoard ?? (() => null),
+       rememberBoard = rememberBoard ?? ((_) async {}),
+       paused = paused ?? (() => false),
+       setPaused = setPaused ?? ((_) async {}) {
+    source.boardCheck = _boardCheck;
     _linkSub = source.states.listen(_onLink);
     _readinessSub = hub.readinessChanges.listen(_onReadiness);
   }
@@ -58,6 +75,18 @@ class FootFinder implements FootConnector {
   /// The insole remembered for this foot, and how to change it.
   final String? Function() recall;
   final Future<void> Function(String? deviceId) remember;
+
+  /// The bound board's calibration `device_id`, and how to change it.
+  final String? Function() recallBoard;
+  final Future<void> Function(String? calibrationId) rememberBoard;
+
+  /// The patient's "ยกเลิกการเชื่อมต่อ": no reconnect at start.
+  final bool Function() paused;
+  final Future<void> Function(bool paused) setPaused;
+
+  /// Addresses a re-pair was told are not the board ("ไม่ใช่แผ่นนี้"),
+  /// skipped until the next plain re-pair.
+  final _excluded = <String>{};
 
   final reconnects = ReconnectStats();
 
@@ -93,6 +122,10 @@ class FootFinder implements FootConnector {
   Future<void> autoConnect() async {
     final id = recall();
     if (id == null || _finding) return;
+    if (paused()) {
+      hub.log.add('auto-reconnect paused by the user ($id)', side: side);
+      return;
+    }
     final s = source.state;
     if (s is! LinkIdle && s is! LinkProblem) return;
     await hub.start();
@@ -103,24 +136,7 @@ class FootFinder implements FootConnector {
   @override
   Future<void> find() async {
     if (_finding) return;
-    await hub.start();
-    if (hub.readiness == BleReadiness.checking) {
-      // Another caller started the hub and its permission check is still
-      // running.
-      await hub.readinessChanges
-          .firstWhere((r) => r != BleReadiness.checking)
-          .timeout(readinessWait, onTimeout: () => hub.readiness);
-    }
-    if (hub.readiness == BleReadiness.needsPermission) {
-      await hub.requestPermission();
-    }
-    if (hub.readiness != BleReadiness.ready) {
-      hub.log.add(
-        'find: Bluetooth not ready (${hub.readiness.name})',
-        side: side,
-      );
-      return;
-    }
+    if (!await _ready('find')) return;
     final s = source.state;
     if (s is! LinkIdle && s is! LinkProblem) await source.disconnect();
     _tried.clear();
@@ -136,6 +152,30 @@ class FootFinder implements FootConnector {
       _maybeFinish();
     });
     _considerSeen();
+  }
+
+  /// Starts the hub and waits out its permission check; false (logged)
+  /// when Bluetooth is off, unsupported or not permitted.
+  Future<bool> _ready(String what) async {
+    await hub.start();
+    if (hub.readiness == BleReadiness.checking) {
+      // Another caller started the hub and its permission check is still
+      // running.
+      await hub.readinessChanges
+          .firstWhere((r) => r != BleReadiness.checking)
+          .timeout(readinessWait, onTimeout: () => hub.readiness);
+    }
+    if (hub.readiness == BleReadiness.needsPermission) {
+      await hub.requestPermission();
+    }
+    if (hub.readiness != BleReadiness.ready) {
+      hub.log.add(
+        '$what: Bluetooth not ready (${hub.readiness.name})',
+        side: side,
+      );
+      return false;
+    }
+    return true;
   }
 
   @override
@@ -156,11 +196,53 @@ class FootFinder implements FootConnector {
     await find();
   }
 
+  /// The patient's disconnect: stops, and the app no longer reconnects
+  /// at start; the board stays bound (S10b decision 5a).
   @override
   Future<void> disconnect() async {
     await stop();
+    await setPaused(true);
+    hub.log.add('disconnected; board stays bound', side: side);
+  }
+
+  /// Researcher › re-pair: forgets this foot's board and finds one again,
+  /// which is then bound ([find]). [notThis]: the board just found is not
+  /// the study's ("ไม่ใช่แผ่นนี้"); it is skipped from now on, also on a
+  /// retry with [keepSkipped]. Returns false, with the binding untouched,
+  /// when Bluetooth is not ready; true once the old binding is cleared
+  /// and the search has started (S10b spec review).
+  Future<bool> repair({String? notThis, bool keepSkipped = false}) async {
+    if (!await _ready('re-pair')) return false;
+    if (notThis != null) {
+      _excluded.add(notThis);
+    } else if (!keepSkipped) {
+      _excluded.clear();
+    }
+    await stop();
     await remember(null);
-    hub.log.add('insole forgotten', side: side);
+    await rememberBoard(null);
+    await setPaused(false);
+    hub.log.add(
+      're-pair: binding cleared'
+      '${notThis == null ? '' : ', skipping $notThis'}',
+      side: side,
+    );
+    await find();
+    return true;
+  }
+
+  /// Why the board at [address] with calibration [calibrationId] is not
+  /// this foot's bound board, or null.
+  String? _boardCheck(String address, String calibrationId) {
+    final bound = recall();
+    if (bound != null && address != bound) {
+      return 'not the bound board ($bound)';
+    }
+    final id = recallBoard();
+    if (id != null && calibrationId != id) {
+      return 'bound to calibration $id, this board is $calibrationId';
+    }
+    return null;
   }
 
   void dispose() {
@@ -180,7 +262,10 @@ class FootFinder implements FootConnector {
 
   void _consider(String id) {
     if (!_finding || _trying != null || _windowOver) return;
-    if (_tried.contains(id)) return;
+    if (_tried.contains(id) || _excluded.contains(id)) return;
+    // A bound foot tries its own board only (BACKLOG 80).
+    final bound = recall();
+    if (bound != null && id != bound) return;
     final holder = hub.claimedBy(id);
     if (holder != null && holder != side) return;
     if (!hub.seenRecently(id)) return;
@@ -213,6 +298,11 @@ class FootFinder implements FootConnector {
         // This foot's insole, but it can't stream: keep it, and the screen
         // shows "connected, no data" (user decision 5A).
         _found(id);
+      case LinkProblem(kind: ProblemKind.otherBoard, :final detail):
+        _trying = null;
+        hub.log.add('$id refused: $detail', side: side);
+        _considerSeen();
+        _maybeFinish();
       case LinkProblem():
         // Not an insole after all, or held by the other foot.
         _trying = null;
@@ -234,8 +324,14 @@ class FootFinder implements FootConnector {
   void _found(String id) {
     _stopFinding();
     _set(const FinderIdle());
-    hub.log.add('found this foot\'s insole $id', side: side);
+    final cal = source.calibration?.deviceId;
+    hub.log.add(
+      'found this foot\'s insole $id (calibration ${cal ?? 'not read'})',
+      side: side,
+    );
     unawaited(remember(id));
+    if (cal != null) unawaited(rememberBoard(cal));
+    unawaited(setPaused(false));
   }
 
   void _maybeFinish() {
@@ -286,6 +382,17 @@ class FootFinder implements FootConnector {
     _lastLink = s;
     final id = _trying;
     if (_finding && id != null && s.deviceId == id) _onCandidate(id, s);
+    // A binding without its board id yet (address-only, from before
+    // S10b, or a board whose calibration was unreadable when found):
+    // record it the first time that board streams.
+    final cal = source.calibration?.deviceId;
+    if (s is LinkStreaming &&
+        cal != null &&
+        recallBoard() == null &&
+        recall() == s.deviceId) {
+      hub.log.add('bound board id recorded: $cal', side: side);
+      unawaited(rememberBoard(cal));
+    }
     _trackReconnect(prev, s);
   }
 

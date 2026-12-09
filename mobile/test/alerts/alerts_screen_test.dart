@@ -88,8 +88,9 @@ void main() {
       expect(
         findPlainSemantics(
           'ควรระวัง 09:30 พบสิ่งที่ควรให้แพทย์ดู ยังไม่ได้อ่าน '
-          'จากการดูเท้าประจำวัน ควรทำ: ไปพบแพทย์หรือพยาบาลภายใน 1–2 วัน '
-          'และนำรูปที่ถ่ายไว้ไปให้ดู',
+          // The sample finding was saved without photos: no photo
+          // advice (BACKLOG 86).
+          'จากการดูเท้าประจำวัน ควรทำ: ไปพบแพทย์หรือพยาบาลภายใน 1–2 วัน',
         ),
         findsOneWidget,
       );
