@@ -4,8 +4,11 @@
 # ///
 """Checks an exported Model A folder the way the app would load it (ML-1).
 
-  uv run tools/model/verify_export.py DIR
+  uv run tools/model/verify_export.py DIR [--imu-invariant]
   uv run tools/model/verify_export.py --selftest
+
+--imu-invariant (ML-2): also checks that the 12 IMU inputs cannot change
+the outputs (the pressure-only model behind a fixed IMU-zeroing layer).
 
 DIR holds model_a.tflite, normalization.json and check.json. A Python
 mirror of the app's checks (the app itself is frozen at 1.0.0+9 and never
@@ -178,6 +181,35 @@ def verify(folder: Path, quiet: bool = False) -> tuple[list[str], dict]:
     return problems, facts
 
 
+def imu_invariance(content: bytes, spec: dict, n: int = 50, seed: int = 0) -> tuple[list[str], float]:
+    """ML-2's deployable model must ignore the 12 IMU inputs: windows whose
+    FSR channels are fixed and whose IMU channels are replaced (random,
+    zeros, +-1e6, a constant) must give bit-identical outputs. Returns
+    (problems, the largest output difference seen)."""
+    interp = tf.lite.Interpreter(model_content=content)
+    interp.allocate_tensors()
+    names = spec["channels"]
+    imu = [i for i, c in enumerate(names) if "_fsr" not in c]
+    rng = np.random.default_rng(seed)
+    worst = 0.0
+    for _ in range(n):
+        base = rng.uniform(-0.5, 1.5, (spec["windowSamples"], len(names))).astype(np.float32)
+        p0, e0 = run(interp, base)
+        for variant in ("random", "zeros", "huge", "constant"):
+            x = base.copy()
+            if variant == "random":
+                x[:, imu] = rng.normal(0, 50, (len(x), len(imu)))
+            elif variant == "zeros":
+                x[:, imu] = 0
+            elif variant == "huge":
+                x[:, imu] = rng.choice([-1e6, 1e6], (len(x), len(imu)))
+            else:
+                x[:, imu] = 0.5
+            p1, e1 = run(interp, x)
+            worst = max(worst, float(np.max(np.abs(p1 - p0))), float(np.max(np.abs(e1 - e0))))
+    return ([] if worst == 0.0 else [f"IMU inputs change the outputs (max difference {worst})"]), worst
+
+
 def selftest() -> bool:
     ok = True
 
@@ -227,6 +259,9 @@ def selftest() -> bool:
     def drop(d: Path):
         (d / "check.json").unlink()
     expect(any("check.json missing" in p for p in tampered(drop)), "a missing check.json is reported")
+    leak, worst = imu_invariance((DUMMY / "model_a.tflite").read_bytes(),
+                                 preprocess.load_json(preprocess.MODEL_INPUT), n=3)
+    expect(bool(leak) and worst > 0, f"a model that reads the IMU fails the invariance check ({worst:.3g})")
     print("PASS" if ok else "FAIL")
     return ok
 
@@ -234,10 +269,17 @@ def selftest() -> bool:
 def main(argv: list[str]) -> int:
     if argv == ["--selftest"]:
         return 0 if selftest() else 1
+    imu_check = "--imu-invariant" in argv
+    argv = [a for a in argv if a != "--imu-invariant"]
     if len(argv) != 1:
         print(__doc__)
         return 2
     problems, facts = verify(Path(argv[0]).expanduser())
+    if imu_check and not problems:
+        p, worst = imu_invariance((Path(argv[0]).expanduser() / "model_a.tflite").read_bytes(),
+                                  preprocess.load_json(preprocess.MODEL_INPUT))
+        problems += p
+        facts["imu_invariance_max_diff"] = worst
     for k, v in facts.items():
         print(f"{k}: {v}")
     for p in problems:
