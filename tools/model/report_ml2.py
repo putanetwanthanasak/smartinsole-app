@@ -175,6 +175,8 @@ def paired(res_a, res_b, gaits) -> list[str]:
 
 
 def summarize(run_root: Path) -> Path:
+    import paths
+    run_root = paths.outside_repo(run_root, 'the summary')
     run = json.loads((run_root / "run.json").read_text())
     cfg = json.loads(Path(run["config"]).read_text())
     dv2 = _dv2()
@@ -187,12 +189,17 @@ def summarize(run_root: Path) -> Path:
          f"({', '.join(x['code'] for x in run['subjects'])}).**", "",
          f"Frozen config SHA-256 `{run['config_sha256']}`; git `{run['git']}`.", ""]
     g2 = cfg["g2"]
-    sc = res.get(g2["variant"], {})
-    if sc:
+    # v1 configs name one variant (plus the conditional no-gate twin); v2 a list. Every
+    # shortcut variant in the run is checked against the threshold.
+    g2_vars = [v for v in run["variants"] if v.startswith("shortcut_masks_only")]
+    for gv in g2_vars:
+        sc = res.get(gv, {})
+        if not sc:
+            continue
         f1s = [_mean_sd([f["macro_f1"] for f in r["folds"]])[0] for r in sc.values()]
         m = float(np.mean(f1s))
         stop = m >= g2["stop_if_macro_f1_at_least"]
-        L += ["## G2 shortcut check (masks only, FSR zeroed)", "",
+        L += [f"## G2 shortcut check: {gv} (masks only, FSR zeroed)", "",
               f"Macro-F1 per seed (mean over folds): " + ", ".join(f"{100 * x:.1f} %" for x in f1s)
               + f"; mean {100 * m:.1f} %. Threshold {100 * g2['stop_if_macro_f1_at_least']:.0f} % → "
               + ("**G2 TRIGGERED: stop**" if stop else "not triggered") + ".", ""]
@@ -209,8 +216,10 @@ def summarize(run_root: Path) -> Path:
                 w.writerow(["instructed \\ predicted"] + G)
                 for g, row in zip(G, st["cm"]):
                     w.writerow([g] + row.tolist())
-    base = cfg["paired"]["against"]
-    for v in cfg["paired"]["variants"]:
+    paired_cfg = cfg.get("paired") or ({"against": "v2_base", "variants": ["v2_rel"]}
+                                       if cfg.get("stage") == "dev" else {"against": "primary", "variants": []})
+    base = paired_cfg["against"]
+    for v in paired_cfg["variants"]:
         if v in res and res[v] and res.get(base):
             L += [f"## Paired per-class recall difference: {v} − {base} [{label}]", "",
                   "Same windows (checked); Δ in percentage points."] + [""] + paired(res[base], res[v], G) + [""]

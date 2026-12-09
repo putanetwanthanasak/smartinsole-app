@@ -30,6 +30,9 @@ import sys
 import tempfile
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import paths  # noqa: E402
+
 
 def _read(path: Path) -> tuple[list[str], list[list[str]]]:
     with path.open(newline="", encoding="utf-8") as f:
@@ -217,6 +220,7 @@ def main(argv: list[str]) -> int:
     ok, lines = verify(a.raw, a.clean)
     text = "\n".join([f"# clean_v1 vs raw: {'PASS' if ok else 'FAIL'}", ""] + lines) + "\n"
     if a.out:
+        a.out = paths.outside_repo(a.out)
         a.out.write_text(text, encoding="utf-8")
     print(text if not a.out else f"{'PASS' if ok else 'FAIL'} -> {a.out}")
     return 0 if ok else 1

@@ -19,6 +19,9 @@ import statistics
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import paths  # noqa: E402
+
 SITES = 6
 
 
@@ -53,6 +56,7 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--out-md", type=Path, required=True)
     ap.add_argument("--out-csv", type=Path, required=True)
     a = ap.parse_args(argv)
+    a.out_md, a.out_csv = paths.outside_repo(a.out_md), paths.outside_repo(a.out_csv)
     codes = a.subjects.split(",")
     rows, pooled, per_subject = [], {k: [] for k in range(SITES)}, {}
     for code in codes:

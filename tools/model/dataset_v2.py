@@ -366,25 +366,90 @@ def neutral_values(normed: dict, which: list[int]) -> np.ndarray:
 
 # --- Model inputs -------------------------------------------------------------------
 
+# Relative pressure (ML-2 v2 candidate "v2_rel", user 2026-12-10). Per sample and
+# foot: each valid FSR channel's baseline-subtracted kPa, floored at 0, over the
+# sum of that foot's valid channels; a foot sum below REL_EPS_KPA gives 0. It is
+# computed from the NORMALISED values by inverting the fold's min-max, which is
+# exactly what the export wrapper can do from the app's [1,100,24] input.
+REL_EPS_KPA = 1.0
+
+
+def relative_pressure(x: np.ndarray, valid: np.ndarray, mins: np.ndarray, maxs: np.ndarray) -> np.ndarray:
+    """x [n, W, 12] normalised FSR (FSR_IDX order, may hold NaN where masked),
+    valid [n, 12] bool, mins/maxs [12] -> [n, W, 12] float32 relative pressure;
+    masked channels are 0 (the caller fills them with their neutral value)."""
+    kpa = x.astype(np.float32) * (maxs - mins).astype(np.float32) + mins.astype(np.float32)
+    v = np.broadcast_to(valid[:, None, :], kpa.shape)
+    pos = np.where(v, np.maximum(kpa, np.float32(0.0)), np.float32(0.0)).astype(np.float32)
+    out = np.zeros_like(pos)
+    for f in ("L", "R"):
+        cols = [FSR_IDX.index(i) for i in FOOT_FSR[f]]
+        tot = pos[:, :, cols].sum(axis=2, keepdims=True)
+        safe = np.maximum(tot, np.float32(REL_EPS_KPA))
+        out[:, :, cols] = pos[:, :, cols] / safe * (tot >= np.float32(REL_EPS_KPA))
+    return out.astype(np.float32)
+
+
+def rel_neutral(normed: dict, which: list[int], mins: np.ndarray, maxs: np.ndarray) -> np.ndarray:
+    """Median relative pressure per FSR channel over the valid rows of the
+    [which] subjects (each row: channels valid where not NaN)."""
+    vals = []
+    for (si, _), v in normed.items():
+        if si not in which:
+            continue
+        x = v[:, FSR_IDX]
+        valid = ~np.isnan(x)
+        r = _rel_rowwise(x, valid, mins[FSR_IDX], maxs[FSR_IDX])  # each row's own valid channels
+        vals.append(np.where(valid, r, np.nan))
+    rows = np.concatenate(vals).astype(np.float64)
+    import warnings
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", RuntimeWarning)
+        med = np.nanmedian(rows, axis=0)
+    return np.where(np.isnan(med), 0.0, med).astype(np.float32)
+
+
+def _rel_rowwise(x: np.ndarray, valid: np.ndarray, mins: np.ndarray, maxs: np.ndarray) -> np.ndarray:
+    """relative_pressure with a validity mask per ROW ([T, 12] in, [T, 12] out)."""
+    kpa = x.astype(np.float32) * (maxs - mins).astype(np.float32) + mins.astype(np.float32)
+    pos = np.where(valid, np.maximum(kpa, np.float32(0.0)), np.float32(0.0)).astype(np.float32)
+    out = np.zeros_like(pos)
+    for f in ("L", "R"):
+        cols = [FSR_IDX.index(i) for i in FOOT_FSR[f]]
+        tot = pos[:, cols].sum(axis=1, keepdims=True)
+        out[:, cols] = pos[:, cols] / np.maximum(tot, np.float32(REL_EPS_KPA)) * (tot >= np.float32(REL_EPS_KPA))
+    return out
+
+
 @dataclass(frozen=True)
 class InputSpec:
-    """data channels (model order indexes) followed by one validity mask
-    per data channel. zero_data: the data part is all zeros (the masks-only
+    """data channels (model order indexes), then (rel) one relative-pressure
+    channel per FSR channel, then one validity mask per data channel.
+    zero_data: the data (and relative) part is all zeros (the masks-only
     shortcut check). force_masked: channels masked in every window."""
     data: tuple[int, ...]
     zero_data: bool = False
     force_masked: tuple[int, ...] = ()
+    rel: bool = False
+
+    def __post_init__(self):
+        if self.rel:
+            assert list(self.data) == FSR_IDX, "relative pressure is defined for the 12 FSR channels only"
 
     @property
     def width(self) -> int:
-        return 2 * len(self.data)
+        return (3 if self.rel else 2) * len(self.data)
 
 
 def gather(w: Windows, normed: dict, neutral: np.ndarray, spec: InputSpec,
-           rng: np.random.Generator | None = None, augment_fn=None) -> np.ndarray:
-    """[n, W, 2C] float32: the normalised data channels (augmented when
-    [augment_fn]), masked channels set to the neutral value AFTER
-    augmentation, then the validity masks (1 valid, 0 masked)."""
+           rng: np.random.Generator | None = None, augment_fn=None,
+           minmax: tuple[np.ndarray, np.ndarray] | None = None,
+           neutral_rel: np.ndarray | None = None) -> np.ndarray:
+    """[n, W, 2C] (or [n, W, 3C] with spec.rel) float32: the normalised data
+    channels (augmented when [augment_fn]); with spec.rel, the relative
+    pressure computed from the AUGMENTED values (as the export wrapper does);
+    masked channels set to their neutral value AFTER augmentation; then the
+    validity masks (1 valid, 0 masked)."""
     ch = list(spec.data)
     n = len(w)
     x = np.empty((n, W, len(ch)), dtype=np.float32)
@@ -398,14 +463,25 @@ def gather(w: Windows, normed: dict, neutral: np.ndarray, spec: InputSpec,
     assert not np.isnan(x[np.broadcast_to(~masked[:, None, :], x.shape)]).any()
     if augment_fn is not None:
         x = augment_fn(x, rng)
+    rel = None
+    if spec.rel:
+        mins, maxs = minmax
+        rel = relative_pressure(x, ~masked, mins[ch], maxs[ch])
+        rfill = np.broadcast_to(masked[:, None, :], rel.shape)
+        rel[rfill] = np.broadcast_to(neutral_rel[None, None, :], rel.shape)[rfill]
     fill = np.broadcast_to(masked[:, None, :], x.shape)
     x[fill] = np.broadcast_to(neutral[ch][None, None, :], x.shape)[fill]
     if spec.zero_data:
         x[:] = 0.0
+        if rel is not None:
+            rel[:] = 0.0
     # Augmentation never alters a masked channel: it is exactly neutral (or
     # zero), and nothing is NaN.
     assert np.isfinite(x).all()
     if not spec.zero_data:
         assert (x[fill] == np.broadcast_to(neutral[ch][None, None, :], x.shape)[fill]).all()
     valid = np.broadcast_to((~masked)[:, None, :].astype(np.float32), x.shape)
+    if rel is not None:
+        assert np.isfinite(rel).all()
+        return np.concatenate([x, rel, valid], axis=2)
     return np.concatenate([x, valid], axis=2)

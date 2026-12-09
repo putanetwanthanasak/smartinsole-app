@@ -39,6 +39,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import paths  # noqa: E402
 import preprocess  # noqa: E402
 
 lc = preprocess._load_capture()
@@ -258,13 +259,17 @@ def main(argv: list[str]) -> int:
         return 0 if selftest() else 1
     if not (a.clean_v2 and a.raw):
         ap.error("--clean-v2 and --raw are required")
+    # Outputs hold subject codes: never in the repo; the baseline JSON is never overwritten
+    # (a frozen run reads it by path).
+    out_md = paths.outside_repo(a.out_md) if a.out_md else None
+    out_json = paths.new_file(a.out_json, 'baseline JSON') if a.out_json else None
     subjects = subject_baselines(a.clean_v2, a.raw)
     stops = checks(subjects, a.min_rows)
     text = report(subjects, stops)
-    if a.out_md:
-        a.out_md.write_text(text, encoding="utf-8")
-    if a.out_json:
-        a.out_json.write_text(json.dumps({"stops": stops, "subjects": subjects}, indent=2) + "\n", encoding="utf-8")
+    if out_md:
+        out_md.write_text(text, encoding="utf-8")
+    if out_json:
+        out_json.write_text(json.dumps({"stops": stops, "subjects": subjects}, indent=2) + "\n", encoding="utf-8")
     print(text)
     return 2 if stops else 0
 

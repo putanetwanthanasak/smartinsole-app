@@ -20,6 +20,9 @@ import json
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import paths  # noqa: E402
+
 IMU = ["accel_x_g", "accel_y_g", "accel_z_g", "gyro_x_dps", "gyro_y_dps", "gyro_z_dps"]
 GAIT_TRIALS = ("_01_", "_02_", "_03_", "_04_", "_05_")
 
@@ -96,6 +99,7 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--out-md", type=Path, required=True)
     ap.add_argument("--out-csv", type=Path, required=True)
     a = ap.parse_args(argv)
+    a.out_md, a.out_csv = paths.outside_repo(a.out_md), paths.outside_repo(a.out_csv)
     data = scan(find_root(a.raw))
     names = sorted(data)
     subjects = sorted({n.split("_")[0] for n in names})

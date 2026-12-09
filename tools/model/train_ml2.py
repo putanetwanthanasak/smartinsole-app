@@ -4,33 +4,29 @@
 # ///
 """Model A on clean_v2 (ML-2): frozen-config LOSO with validity masks.
 
-Every setting comes from a FROZEN CONFIG (JSON; see `config_template`). The
-config pins the SHA-256 of every code and shared file the run depends on;
-`prep` and `run` refuse to start when any of them differs, so a re-run at
-the final N is the same recipe or nothing.
+Version 2 (user decisions 2026-12-10, after the interim N=10 run): no
+walking gate, in-toeing rotated_foot trials excluded, one development round
+on the first ten subjects (two candidates, a selection rule fixed before
+the round), then a frozen final config.
 
-  uv run tools/model/train_ml2.py freeze --data DATA.json --out CONFIG.json
-  uv run tools/model/train_ml2.py prep --config CONFIG.json --label "interim N=10"
-  uv run tools/model/train_ml2.py run --run-root RUN --variant primary --seed 1
-  uv run tools/model/train_ml2.py summarize --run-root RUN
-  uv run tools/model/train_ml2.py holdout --config CONFIG.json --label ... \\
-        --train-codes A,B --test-codes C,D --epochs-from RUN
+  freeze --stage dev   --out DEV.json
+  prep   --config DEV.json --data DATA.json --label "dev N=10"
+  run    --run-root RUN --variant v2_base --seed 1        (every variant x seed)
+  freeze --stage final --dev-run RUN --out FINAL.json     (applies the rule)
+  prep / run with FINAL.json                              (secondary: LOSO on all N)
+  holdout --config FINAL.json --data DATA.json --train-codes A,B --test-codes C,D
+                                                          (PRIMARY at final N)
+  summarize --run-root RUN
 
-prep    loads the data once, writes the window/exclusion tables, the gate
-        pass rates (and whether the no-gate sensitivity variant runs, by
-        the config's rule), step 2c (with vs without the ceiling restore),
-        the interpolation counts, and run.json with the variant list.
-run     one variant x one seed, LOSO: held-out h; inner validation = next
-        subject (early stopping); Min-Max and neutral values on every
-        subject but h; training on the rest, augmentation on training
-        windows only (window shift + augment.py), the neutral fill after
-        augmentation. Writes predictions.npz, folds.json, summary.json.
-summarize  per-variant tables (per fold, mean +- SD over folds per seed,
-        per-class recall, pooled confusion matrices), the paired per-class
-        differences against the primary, the shortcut check (G2), and the
-        rotated_foot recall by rotation.
-holdout train on --train-codes for the median best LOSO epoch of
-        --epochs-from, test on --test-codes (the final-N step 2).
+Freeze checks (all refuse on a mismatch):
+- the config's canonical digest equals its CONFIG.sha256 file;
+- every file in FROZEN_FILES (training, data, export and verify code and
+  the shared contract files) has the hash written in the config;
+- the data are NOT in the config: DATA.json (clean_v2 folder, baseline
+  JSON, index.csv) is given to prep/holdout, and the SHA-256 of its files
+  (the baseline JSON, index.csv, clean_v2's CHANGES.csv, spec.json and
+  provenance.json) is recorded in run.json and re-checked by run and export;
+- no output goes inside the repo.
 """
 
 from __future__ import annotations
@@ -50,6 +46,7 @@ import numpy as np
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+import paths  # noqa: E402
 ROOT = HERE.parents[1]
 DEFAULT_OUT = Path.home() / "smartinsole-data" / "models"
 
@@ -59,6 +56,8 @@ FROZEN_FILES = [
     "tools/model/rules_baseline.py", "tools/model/baseline_v2.py", "tools/model/make_clean_v2.py",
     "tools/capture/load_capture.py", "shared/model_input.json", "shared/model_preprocess.json",
     "shared/thresholds.json", "shared/sensor_layout.json",
+    "tools/model/paths.py", "tools/model/export_ml2.py", "tools/model/export_model_a.py",
+    "tools/model/verify_export.py",
 ]
 
 
@@ -82,56 +81,113 @@ def git_commit() -> str:
         return "unknown"
 
 
-def config_template() -> dict:
-    """The ML-2 recipe (user decisions 2026-12-10). Data paths are given
-    separately (--data) and recorded, so the same recipe re-runs on the
-    final-N data."""
-    return {
-        "name": "ml2-model-a",
-        "version": 1,
-        "window": {"samples": 100, "stride": 50, "trim_s": 3.0, "gate": "walking",
-                   "max_masked_fsr_per_foot": 3, "interp_packets": 0},
-        "baseline": "baseline_v2.py: the app's function, else the fallback (trial-00 rows of clean_v2 "
-                    "after masking with valid=1, calibrating=0, summed valid-FSR load > contactKpa; "
-                    "IMU gate only for a foot with a working IMU; per-channel median)",
-        "normalisation": "per fold: baseline-subtracted, nan-min/max over every row of every subject "
-                         "but the held-out one; neutral = median of their normalised valid values",
-        "mask_rule": "a channel with any NaN in a window is masked for the window: neutral value, "
-                     "validity input 0; a window with more than max_masked_fsr_per_foot FSR channels "
-                     "masked on either foot is dropped",
-        "model": {"arch": "model_a.build (Conv1D 32, Conv1D 64, LSTM 64 unrolled, Dense 32, Dense 5)",
-                  "learning_rate": 1e-3, "batch": 64, "max_epochs": 60, "patience": 8,
-                  "inner_validation": "next subject", "augment": True},
-        "seeds": [1, 2, 3],
-        "threads": 4,
-        "variants": {
-            "primary": {"data": "fsr12", "gate": True},
-            "ablation_l_imu": {"data": "fsr12+l_imu6", "gate": True},
-            "shortcut_masks_only": {"data": "fsr12", "zero_data": True, "gate": True},
-            "sens_r_fsr0_masked": {"data": "fsr12", "force_masked": ["R_fsr0_kpa"], "gate": True},
-            "sens_no_in_toeing": {"data": "fsr12", "gate": True, "drop_rotation": "in_toeing"},
-            "sens_interp2": {"data": "fsr12", "gate": True, "interp_packets": 2},
-            "sens_no_gate": {"data": "fsr12", "gate": False, "conditional": "gate_rule"},
-            "shortcut_masks_only_no_gate": {"data": "fsr12", "zero_data": True, "gate": False,
-                                            "conditional": "gate_rule"},
-        },
-        "gate_rule": {"min_pass_pct": 80.0, "max_below_normal_pts": 15.0,
-                      "about": "if any gait's pooled gate pass rate is below min_pass_pct, or more than "
-                               "max_below_normal_pts below normal's, the conditional no-gate variants run "
-                               "as a sensitivity analysis; the primary stays gated"},
-        "g2": {"variant": "shortcut_masks_only", "stop_if_macro_f1_at_least": 0.30,
-               "about": "stop before reporting if the masks-only model's macro-F1 (mean over seeds of "
-                        "the fold mean) is at or above this; chance is about 0.20"},
-        "paired": {"against": "primary", "variants": ["ablation_l_imu", "sens_r_fsr0_masked"]},
-        "export": {"variant": "primary", "seed": 1, "epochs": "median best epoch of the primary's LOSO "
-                   "folds over all seeds", "wrapper": "[1,100,24] app order; FSR (0-5, 12-17) kept, the 12 "
-                   "IMU inputs multiplied by 0, validity masks constant 1"},
-    }
+COMMON = {
+    "name": "ml2-model-a",
+    "version": 2,
+    "window": {"samples": 100, "stride": 50, "trim_s": 3.0, "gate": "none",
+               "max_masked_fsr_per_foot": 3, "interp_packets": 0},
+    "baseline": "baseline_v2.py: the app's function, else the fallback (trial-00 rows of clean_v2 "
+                "after masking with valid=1, calibrating=0, summed valid-FSR load > contactKpa; "
+                "IMU gate only for a foot with a working IMU; per-channel median)",
+    "normalisation": "per fold: baseline-subtracted, nan-min/max over every row of the fitted subjects "
+                     "(training + inner validation, never the held-out one); neutral = median of their "
+                     "normalised valid values",
+    "mask_rule": "a channel with any NaN in a window is masked for the window: neutral value, "
+                 "validity input 0; a window with more than max_masked_fsr_per_foot FSR channels "
+                 "masked on either foot is dropped",
+    "relative_pressure": "v2_rel only: per sample and foot, max(baseline-subtracted kPa, 0) of each valid "
+                         "FSR channel over the foot's valid sum; sum < 1 kPa gives 0; computed after "
+                         "augmentation from the normalised values (inverse min-max), as the export wrapper "
+                         "does; masked channels get their neutral value; masks unchanged",
+    "gate_decision": "walking gate removed (user 2026-12-10): it failed its own pre-specified validity "
+                     "criterion on these insoles (interim pass rates far below the 80 % line, some subject x "
+                     "gait cells empty); decided on pass rates; the interim no-gate F1 had been seen",
+    "rotation": "rotated_foot trials recorded as in_toeing are excluded (user 2026-12-10, before final data)",
+    "model": {"arch": "model_a.build (Conv1D 32, Conv1D 64, LSTM 64 unrolled, Dense 32, Dense 5)",
+              "learning_rate": 1e-3, "batch": 64, "max_epochs": 60, "patience": 8,
+              "inner_validation": "next subject", "augment": True},
+    "seeds": [1, 2, 3],
+    "threads": 4,
+    "g2": {"variants": ["shortcut_masks_only"], "stop_if_macro_f1_at_least": 0.30,
+           "about": "stop before reporting if a masks-only model's macro-F1 (mean over seeds of the fold "
+                    "mean) is at or above this; chance is about 0.20"},
+}
+
+CANDIDATES = {
+    "v2_base": {"data": "fsr12", "gate": False, "drop_rotation": "in_toeing"},
+    "v2_rel": {"data": "fsr12", "rel": True, "gate": False, "drop_rotation": "in_toeing"},
+}
+SHORTCUT = {"data": "fsr12", "zero_data": True, "gate": False, "drop_rotation": "in_toeing"}
+SELECTION = {"baseline": "v2_base", "challenger": "v2_rel", "min_gain_macro_f1_pts": 2.0,
+             "metric": "mean over seeds 1-3 of the fold-mean macro-F1, LOSO on the dev subjects",
+             "rule": "choose the challenger only if its metric beats the baseline's by at least "
+                     "min_gain_macro_f1_pts percentage points; otherwise the baseline (user 2026-12-10)"}
 
 
-def freeze(data: dict, out: Path) -> dict:
-    cfg = config_template()
-    cfg["data"] = data
+def config_template(stage: str, chosen: str | None = None, selection: dict | None = None) -> dict:
+    """stage dev: the two candidates + the shortcut check and the selection
+    rule. stage final: the chosen candidate as `primary`, the shortcut check,
+    the selection record, and the fixed epoch count for holdout and export."""
+    cfg = json.loads(json.dumps(COMMON))
+    if stage == "dev":
+        cfg["stage"] = "dev"
+        cfg["variants"] = {**CANDIDATES, "shortcut_masks_only": dict(SHORTCUT)}
+        cfg["selection"] = SELECTION
+        cfg["export"] = None
+        return cfg
+    cfg["stage"] = "final"
+    cfg["variants"] = {"primary": dict(CANDIDATES[chosen]), "shortcut_masks_only": dict(SHORTCUT)}
+    cfg["selection"] = selection
+    cfg["fixed_epochs"] = selection["fixed_epochs"]
+    cfg["final_reporting"] = {
+        "primary": "holdout: train on the ten development subjects, test on subjects 11+ (never used in "
+                   "development), fixed_epochs, seeds 1-3",
+        "secondary": "LOSO on all N with this config; it includes the ten development subjects (disclosed)"}
+    cfg["export"] = {"variant": "primary", "seed": 1, "epochs": "fixed_epochs",
+                     "wrapper": "[1,100,24] app order; FSR (0-5, 12-17) kept, the 12 IMU inputs multiplied "
+                                "by 0" + ("; relative pressure computed in the wrapper with builtin ops"
+                                          if CANDIDATES[chosen].get("rel") else "")
+                                + "; validity masks constant 1"}
+    return cfg
+
+
+def fold_means(run_root: Path, variant: str, seeds: list[int]) -> tuple[list[float], list[int]]:
+    """Per seed: the mean over folds of macro-F1; and every fold's best epoch."""
+    per_seed, best = [], []
+    for sd in seeds:
+        folds = json.loads((run_root / f"{variant}_seed-{sd}" / "folds.json").read_text())
+        per_seed.append(float(np.mean([f["macro_f1"] for f in folds if f["macro_f1"] is not None])))
+        best += [f["best_epoch"] for f in folds]
+    return per_seed, best
+
+
+def select(dev_run: Path) -> tuple[str, dict]:
+    run = json.loads((dev_run / "run.json").read_text())
+    dev_cfg, digest = load_config(Path(run["config"]))
+    if digest != run["config_sha256"] or dev_cfg.get("stage") != "dev":
+        raise SystemExit("the dev run was not made with this dev config")
+    rule = dev_cfg["selection"]
+    res = {}
+    for v in (rule["baseline"], rule["challenger"]):
+        per_seed, best = fold_means(dev_run, v, dev_cfg["seeds"])
+        res[v] = {"macro_f1_per_seed": per_seed, "macro_f1_mean": float(np.mean(per_seed)), "best_epochs": best}
+    gain = 100.0 * (res[rule["challenger"]]["macro_f1_mean"] - res[rule["baseline"]]["macro_f1_mean"])
+    chosen = rule["challenger"] if gain >= rule["min_gain_macro_f1_pts"] else rule["baseline"]
+    fixed = max(1, int(round(float(np.median(res[chosen]["best_epochs"])))))
+    return chosen, {**rule, "dev_run": str(dev_run), "dev_config_sha256": digest, "dev_label": run["label"],
+                    "results": {k: {kk: vv for kk, vv in v.items() if kk != "best_epochs"} for k, v in res.items()},
+                    "gain_pts": gain, "chosen": chosen, "fixed_epochs": fixed,
+                    "fixed_epochs_from": f"median best epoch of {chosen}'s {len(res[chosen]['best_epochs'])} "
+                                         f"dev LOSO folds (all seeds)"}
+
+
+def freeze(stage: str, out: Path, dev_run: Path | None = None) -> dict:
+    out = paths.new_file(out, "the frozen config")
+    if stage == "dev":
+        cfg = config_template("dev")
+    else:
+        chosen, sel = select(dev_run)
+        cfg = config_template("final", chosen, sel)
     cfg["code_sha256"] = file_hashes()
     cfg["git"] = git_commit()
     out.write_text(json.dumps(cfg, indent=2) + "\n")
@@ -141,12 +197,44 @@ def freeze(data: dict, out: Path) -> dict:
 
 
 def load_config(path: Path) -> tuple[dict, str]:
+    path = Path(path)
     cfg = json.loads(path.read_text())
+    digest = sha256_bytes(canonical(cfg))
+    side = path.with_suffix(".sha256")
+    if not side.exists() or side.read_text().split()[0] != digest:
+        raise SystemExit(f"frozen config refused: its digest {digest[:12]}... does not match {side.name}")
     now = file_hashes()
+    if set(cfg["code_sha256"]) != set(FROZEN_FILES):
+        raise SystemExit("frozen config refused: it does not hash the current FROZEN_FILES list")
     bad = [f for f, h in cfg["code_sha256"].items() if now.get(f) != h]
     if bad:
         raise SystemExit("frozen config refused: these files changed since the freeze: " + ", ".join(bad))
-    return cfg, sha256_bytes(canonical(cfg))
+    return cfg, digest
+
+
+DATA_FILES = {"baselines": None, "index": None,
+              "clean_v2": ["CHANGES.csv", "spec.json", "provenance.json"]}
+
+
+def data_hashes(data: dict) -> dict:
+    """SHA-256 of the data files a run depends on (paths from DATA.json)."""
+    out = {}
+    for key, files in DATA_FILES.items():
+        if data.get(key) is None:          # e.g. no index.csv for synthetic data
+            continue
+        base = Path(data[key]).expanduser()
+        for f in ([base] if files is None else [base / n for n in files]):
+            out[str(f)] = sha256_bytes(f.read_bytes())
+    return out
+
+
+def check_data(run: dict) -> dict:
+    data = run["data"]
+    now = data_hashes(data)
+    if now != run["data_sha256"]:
+        raise SystemExit("data files changed since prep: " + ", ".join(
+            k for k in set(now) | set(run["data_sha256"]) if now.get(k) != run["data_sha256"].get(k)))
+    return data
 
 
 # --- Data ----------------------------------------------------------------------------
@@ -174,9 +262,10 @@ def session_dirs(root: Path) -> list[Path]:
     return sorted(p for p in Path(root).expanduser().iterdir() if (p / "session.json").exists())
 
 
-def load(cfg: dict, interp: int | None = None, restore: bool = True, codes: list[str] | None = None):
+def load(cfg: dict, data: dict, interp: int | None = None, restore: bool = True,
+         codes: list[str] | None = None):
     dv2 = _dv2()
-    d = cfg["data"]
+    d = data
     dirs = session_dirs(d["clean_v2"])
     if codes is not None:
         dirs = [p for p in dirs if p.name.split("_")[0] in codes]
@@ -191,7 +280,13 @@ def input_spec(cfg: dict, variant: str):
     v = cfg["variants"][variant]
     data = {"fsr12": dv2.FSR_IDX, "fsr12+l_imu6": dv2.FSR_IDX + dv2.L_IMU_IDX}[v["data"]]
     forced = tuple(dv2.CHANNELS.index(c) for c in v.get("force_masked", []))
-    return dv2.InputSpec(tuple(data), bool(v.get("zero_data")), forced)
+    return dv2.InputSpec(tuple(data), bool(v.get("zero_data")), forced, bool(v.get("rel")))
+
+
+def gather_fold(w, nrm: dict, spec, rng=None, augment_fn=None) -> np.ndarray:
+    dv2 = _dv2()
+    return dv2.gather(w, nrm["normed"], nrm["neutral"], spec, rng, augment_fn,
+                      minmax=(nrm["mins"], nrm["maxs"]), neutral_rel=nrm.get("neutral_rel"))
 
 
 def keep_trial_fn(cfg: dict, variant: str):
@@ -209,7 +304,9 @@ def gate_rule_triggered(cfg: dict, counts: dict, gaits: list[str], codes: list[s
         m = sum(counts[(c, g)]["masked"] for c in codes)
         p = sum(counts[(c, g)]["gate"] for c in codes)
         rates[g] = 100.0 * p / m if m else float("nan")
-    r = cfg["gate_rule"]
+    r = cfg.get("gate_rule")
+    if r is None:
+        return False, rates
     trig = any(v < r["min_pass_pct"] or rates["normal"] - v > r["max_below_normal_pts"]
                for v in rates.values())
     return trig, rates
@@ -247,9 +344,8 @@ def write_tables(run_root: Path, label: str, subjects, counts: dict, counts_no_b
             pct = 100 * c["gate"] / c["masked"] if c["masked"] else float("nan")
             cells.append(f"{c['gate']} / {c['masked']} ({pct:.0f} %)")
         L.append(f"| {s.code} | {s.baseline_label.removeprefix('baseline: ')} | " + " | ".join(cells) + " |")
-    L += ["", f"Gate rule: any gait below {80:.0f} % or more than 15 points below normal → "
-          f"**{'TRIGGERED: the no-gate variants run as a sensitivity analysis' if triggered else 'not triggered'}**. "
-          "The primary stays gated.", ""]
+    L += ["", "The walking gate is NOT applied in ML-2 v2 (removed 2026-12-10); the gated counts above are "
+          "for reference only.", ""]
     L += ["## Masked window-channel fraction (windows after the > 3 rule, before the gate), per gait", "",
           "| gait | " + " | ".join(dv2.CHANNELS[i].removesuffix("_kpa") for i in dv2.FSR_IDX + dv2.L_IMU_IDX) + " |",
           "|---|" + "---|" * (len(dv2.FSR_IDX) + len(dv2.L_IMU_IDX))]
@@ -285,25 +381,25 @@ def write_tables(run_root: Path, label: str, subjects, counts: dict, counts_no_b
 
 def cmd_prep(a) -> int:
     cfg, digest = load_config(a.config)
+    data = json.loads(a.data.read_text())
+    data_sha = data_hashes(data)
     dv2 = _dv2()
     t0 = time.time()
-    subjects, kind = load(cfg)
+    subjects, kind = load(cfg, data)
     if kind == "STUDY" and not a.label:
         raise SystemExit("--label is required for study data (e.g. 'interim N=10')")
     label = f"{kind} {a.label}".strip() if a.label else kind
-    out_root = a.out_root.expanduser().resolve()
-    if out_root == ROOT or ROOT in out_root.parents:
-        raise SystemExit("results never go inside the repo")
+    out_root = paths.outside_repo(a.out_root, "results")
     tag = label.replace(" ", "-").replace("=", "")
     run_root = out_root / f"{tag}-ml2-loso-{datetime.now().strftime('%Y%m%d-%H%M%S')}"
     run_root.mkdir(parents=True)
     max_m = cfg["window"]["max_masked_fsr_per_foot"]
     counts = dv2.exclusion_counts(subjects, max_m)
-    no_b, _ = load(cfg, restore=False)
+    no_b, _ = load(cfg, data, restore=False)
     counts_no_b = dv2.exclusion_counts(no_b, max_m)
     interp_subjects = None
     if any(v.get("interp_packets") for v in cfg["variants"].values()):
-        interp_subjects, _ = load(cfg, interp=2)
+        interp_subjects, _ = load(cfg, data, interp=2)
     counts_interp = dv2.exclusion_counts(interp_subjects, max_m) if interp_subjects else None
     codes = [s.code for s in subjects]
     triggered, rates = gate_rule_triggered(cfg, counts, dv2.GAITS, codes)
@@ -311,6 +407,7 @@ def cmd_prep(a) -> int:
     variants = [k for k, v in cfg["variants"].items()
                 if v.get("conditional") != "gate_rule" or triggered]
     run = {"label": label, "kind": kind, "config": str(a.config.resolve()), "config_sha256": digest,
+           "stage": cfg.get("stage"), "data": data, "data_sha256": data_sha,
            "git": git_commit(), "subjects": [{"code": s.code, "baseline": s.baseline_label,
                                                "trials": len(s.trials), "excluded": s.excluded}
                                               for s in subjects],
@@ -355,9 +452,12 @@ def train_model(cfg, subjects, train, val, spec, gate, keep, seed_key, epochs=No
     normed = {(si, ti): dv2.normalize(tr.rows, mins, maxs)
               for si, s in enumerate(subjects) for ti, tr in enumerate(s.trials)}
     neutral = dv2.neutral_values(normed, fit_idx)
+    neutral_rel = dv2.rel_neutral(normed, fit_idx, mins, maxs) if spec.rel else None
+    nrm = {"mins": mins, "maxs": maxs, "neutral": neutral, "normed": normed, "empty_channels": empty,
+           "neutral_rel": neutral_rel}
     max_m = cfg["window"]["max_masked_fsr_per_foot"]
     wv = dv2.windows(subjects, [val], gate, max_m, keep_trial=keep) if val is not None else None
-    xv = dv2.gather(wv, normed, neutral, spec) if wv is not None else None
+    xv = gather_fold(wv, nrm, spec) if wv is not None else None
     model_a.seed_everything(seed_key[0] * 1000 + seed_key[1])
     rng = np.random.default_rng(seed_key)
     model = model_a.build(W, spec.width)
@@ -371,7 +471,7 @@ def train_model(cfg, subjects, train, val, spec, gate, keep, seed_key, epochs=No
                        for si in train for ti, tr in enumerate(subjects[si].trials)
                        for r in np.unique(tr.run[tr.run >= 0])}
         w = dv2.windows(subjects, train, gate, max_m, offsets, keep_trial=keep)
-        x = dv2.gather(w, normed, neutral, spec, rng, aug_mod.augment if m["augment"] else None)
+        x = gather_fold(w, nrm, spec, rng, aug_mod.augment if m["augment"] else None)
         perm = rng.permutation(len(w))
         r = tm.fit(x[perm], w.y[perm], batch_size=m["batch"], epochs=1, verbose=0, shuffle=False)
         if xv is not None and len(wv):
@@ -390,8 +490,7 @@ def train_model(cfg, subjects, train, val, spec, gate, keep, seed_key, epochs=No
                 break
     if best_w is not None:
         model.set_weights(best_w)
-    return model, hist, best_epoch, {"mins": mins, "maxs": maxs, "neutral": neutral, "normed": normed,
-                                     "empty_channels": empty}
+    return model, hist, best_epoch, nrm
 
 
 def cmd_run(a) -> int:
@@ -399,6 +498,7 @@ def cmd_run(a) -> int:
     cfg, digest = load_config(Path(run["config"]))
     if digest != run["config_sha256"]:
         raise SystemExit("config changed since prep")
+    data = check_data(run)
     if a.variant not in run["variants"]:
         raise SystemExit(f"{a.variant} is not in this run's variants {run['variants']}")
     if a.seed not in cfg["seeds"]:
@@ -406,7 +506,7 @@ def cmd_run(a) -> int:
     _tf(cfg["threads"])
     dv2 = _dv2()
     v = cfg["variants"][a.variant]
-    subjects, kind = load(cfg, interp=v.get("interp_packets"))
+    subjects, kind = load(cfg, data, interp=v.get("interp_packets"))
     spec = input_spec(cfg, a.variant)
     keep = keep_trial_fn(cfg, a.variant)
     gate = v["gate"]
@@ -431,7 +531,7 @@ def cmd_run(a) -> int:
         model, hist, best_epoch, nrm = train_model(cfg, subjects, train, val, spec, gate, keep,
                                                    [a.seed, h])
         wt = dv2.windows(subjects, [h], gate, cfg["window"]["max_masked_fsr_per_foot"], keep_trial=keep)
-        xt = dv2.gather(wt, nrm["normed"], nrm["neutral"], spec)
+        xt = gather_fold(wt, nrm, spec)
         probs = predict(model, xt)
         pred = probs.argmax(axis=1)
         rot = np.asarray([subjects[h].trials[t].rotation for t in wt.trial], dtype=object)
@@ -471,42 +571,49 @@ def cmd_summarize(a) -> int:
 # --- holdout ---------------------------------------------------------------------------
 
 def cmd_holdout(a) -> int:
+    """PRIMARY at final N: the final config's `primary` trained on
+    --train-codes for its fixed_epochs, tested on --test-codes (Min-Max and
+    neutral values from the training subjects only)."""
     cfg, digest = load_config(a.config)
+    if cfg.get("stage") != "final":
+        raise SystemExit("holdout needs the final (stage 'final') config")
+    data = json.loads(a.data.read_text())
+    data_sha = data_hashes(data)
     _tf(cfg["threads"])
     dv2 = _dv2()
     train_codes, test_codes = a.train_codes.split(","), a.test_codes.split(",")
     if set(train_codes) & set(test_codes):
         raise SystemExit("train and test subjects overlap")
-    subjects, kind = load(cfg, codes=train_codes + test_codes)
+    subjects, kind = load(cfg, data, codes=train_codes + test_codes)
     idx = {s.code: i for i, s in enumerate(subjects)}
     missing = [c for c in train_codes + test_codes if c not in idx]
     if missing:
         raise SystemExit(f"subjects not found: {missing}")
-    best = []
-    for s in cfg["seeds"]:
-        best += [f["best_epoch"] for f in json.loads((a.epochs_from / f"primary_seed-{s}" / "folds.json").read_text())]
-    epochs = max(1, int(round(float(np.median(best)))))
+    epochs = int(cfg["fixed_epochs"])
     spec = input_spec(cfg, "primary")
+    gate = cfg["variants"]["primary"]["gate"]
+    keep = keep_trial_fn(cfg, "primary")
+    max_m = cfg["window"]["max_masked_fsr_per_foot"]
     label = f"{kind} {a.label}".strip()
-    out = a.out_root.expanduser().resolve() / f"{label.replace(' ', '-').replace('=', '')}-ml2-holdout-" \
-        f"{datetime.now().strftime('%Y%m%d-%H%M%S')}"
-    if ROOT in out.parents:
-        raise SystemExit("results never go inside the repo")
+    out = paths.outside_repo(a.out_root, "results") / \
+        f"{label.replace(' ', '-').replace('=', '')}-ml2-holdout-{datetime.now().strftime('%Y%m%d-%H%M%S')}"
     out.mkdir(parents=True)
-    rows = []
+    rows, preds = [], []
     for seed in cfg["seeds"]:
         train = [idx[c] for c in train_codes]
-        model, hist, _, nrm = train_model(cfg, subjects, train, None, spec, True, None, [seed, 999], epochs)
-        # min-max/neutral from the training subjects only (train_model fits on train)
+        model, hist, _, nrm = train_model(cfg, subjects, train, None, spec, gate, keep, [seed, 999], epochs)
         for c in test_codes:
-            wt = dv2.windows(subjects, [idx[c]], True, cfg["window"]["max_masked_fsr_per_foot"])
-            p = predict(model, dv2.gather(wt, nrm["normed"], nrm["neutral"], spec)).argmax(1)
+            wt = dv2.windows(subjects, [idx[c]], gate, max_m, keep_trial=keep)
+            probs = predict(model, gather_fold(wt, nrm, spec))
+            p = probs.argmax(1)
             rows.append({"seed": seed, "subject": c, "windows": int(len(wt)),
                          "acc": float(np.mean(p == wt.y)) if len(wt) else None,
-                         "macro_f1": macro_f1(wt.y, p) if len(wt) else None, "recall": recalls(wt.y, p)})
-    (out / "holdout.json").write_text(json.dumps({"label": label, "config_sha256": digest, "epochs": epochs,
-                                                  "train": train_codes, "test": test_codes, "rows": rows},
-                                                 indent=2) + "\n")
+                         "macro_f1": macro_f1(wt.y, p) if len(wt) else None, "recall": recalls(wt.y, p),
+                         "class_windows": np.bincount(wt.y, minlength=5).tolist()})
+            preds.append({"seed": seed, "subject": c, "y": wt.y.tolist(), "pred": p.tolist()})
+    (out / "holdout.json").write_text(json.dumps({
+        "label": label, "config_sha256": digest, "data": data, "data_sha256": data_sha, "epochs": epochs,
+        "train": train_codes, "test": test_codes, "rows": rows, "predictions": preds}, indent=2) + "\n")
     print(out)
     return 0
 
@@ -515,10 +622,12 @@ def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
     f = sub.add_parser("freeze")
-    f.add_argument("--data", type=Path, required=True, help="JSON: clean_v2, baselines, index paths")
+    f.add_argument("--stage", choices=["dev", "final"], required=True)
+    f.add_argument("--dev-run", type=Path, help="final: the dev LOSO run the selection rule reads")
     f.add_argument("--out", type=Path, required=True)
     p = sub.add_parser("prep")
     p.add_argument("--config", type=Path, required=True)
+    p.add_argument("--data", type=Path, required=True, help="JSON: clean_v2, baselines, index paths")
     p.add_argument("--label", default="")
     p.add_argument("--out-root", type=Path, default=DEFAULT_OUT)
     r = sub.add_parser("run")
@@ -531,16 +640,18 @@ def main(argv: list[str]) -> int:
     h = sub.add_parser("holdout")
     h.add_argument("--config", type=Path, required=True)
     h.add_argument("--label", default="")
+    h.add_argument("--data", type=Path, required=True)
     h.add_argument("--train-codes", required=True)
     h.add_argument("--test-codes", required=True)
-    h.add_argument("--epochs-from", type=Path, required=True)
     h.add_argument("--out-root", type=Path, default=DEFAULT_OUT)
     a = ap.parse_args(argv)
     if a.cmd == "freeze":
-        out = a.out.expanduser().resolve()
-        if ROOT in out.parents:
-            raise SystemExit("the frozen config lives with the data, not in the repo")
-        res = freeze(json.loads(a.data.read_text()), out)
+        if a.stage == "final" and not a.dev_run:
+            ap.error("--stage final needs --dev-run")
+        res = freeze(a.stage, a.out, a.dev_run)
+        if a.stage == "final":
+            sel = res["selection"]
+            print(json.dumps({k: sel[k] for k in ("results", "gain_pts", "chosen", "fixed_epochs")}, indent=2))
         print(res["sha256"])
         return 0
     return {"prep": cmd_prep, "run": cmd_run, "summarize": cmd_summarize, "holdout": cmd_holdout}[a.cmd](a)
