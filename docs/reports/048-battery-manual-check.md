@@ -38,6 +38,8 @@ refuses every `SI-` capture on a 255 board.
 | FLUTTER-PLAN §6 | Rule 2: the tick is not a latched state; it is checked against the board and 255 at each build. Rule 12: no threshold touched (80 % is still `CaptureTimings.minBatteryPct`; 3.9 V is copy only, never compared in code). Rule 1/10: recording path untouched. Other rules not affected. |
 | Release | `flutter build apk --release` (needs `JAVA_HOME=/snap/android-studio/current/jbr`) + `tool/check_release_resources.sh`: both runtime resources present. **1.0.0+10, 94 031 833 bytes, SHA-256 `a5f0ea5ebc46baf91d917abd7fa14052f8ea7156eb4193bf98926611d8236175`, built from d47d387.** Two earlier +10 builds were never installed anywhere: `ddb1c269…01c5` (before the spec-review fix) and `97bce2a4…6b27` (75e32ef, before decision 1a). |
 
+**Install record:** `adb install -r` on the study Note 10 (SM-N975F), 2026-12-09 15:48, over 1.0.0+9: Success, `versionCode=10`. The APK was SHA-256 `a5f0ea5e…6175`. No uninstall, no `pm clear`, no force-stop.
+
 ## 3. Spec review (`spec-reviewer` on `git diff main...HEAD`)
 
 | # | Severity | File:line | Finding (as returned, shortened) | Resolution |
