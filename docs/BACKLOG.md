@@ -2122,7 +2122,8 @@ charged this insole's battery fully or measured it at ≥ 3.9 V just
 now.") that lets the `SI-` start; the tick is saved in `session.json`
 and every sidecar, `load_capture.py check` prints it as INFO, and
 STUDY-CAPTURE keeps a battery log outside the app that each tick must
-match. Open points, not decided (report 048 §7): a tick survives the
-same board dropping and reconnecting while the screen is open, and a
-change of the subject code; the emulator has no 255 mock preset.
+match. User decisions (2026-12-09): a foot's tick also clears when that
+foot stops streaming, and a tick belongs to one subject code (1a); the
+goldens plus the Note 10 checkpoint stand in for emulator screenshots of
+the 255 state, since no mock preset reports 255 (2a).
 (Numbered 95 because 92–94 are taken on the unmerged ML-1 branch.)

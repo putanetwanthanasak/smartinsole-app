@@ -121,9 +121,12 @@ accepted for the study against DATA-CONTRACT v1.7 Appendix C
    or measured it at ≥ 3.9 V just now."** Tick it only after the
    battery-log line is written (step 0). Each foot with 255 needs its
    own tick; the time of the tick is saved in `session.json` and every
-   sidecar of that session. The ticks clear when the session starts, when
-   you leave the screen, and when that foot's board changes; they are
-   never carried to the next session. A real battery level below 80 %
+   sidecar of that session. The ticks clear when any session opens (new
+   or resumed), when you leave the screen, and when that foot's board
+   changes; a foot's tick also clears when that foot stops streaming, and
+   a tick belongs to one subject code (ticked before a code is typed, the
+   first valid code claims it; any other code clears it). They are never
+   carried to the next session. A real battery level below 80 %
    has no tick: charge the insole. `TEST-` rehearsals accept a 255 board
    and a `-TEST` board; for them the tick is optional and recorded if
    ticked (S12). The readiness card shows "USB" for 255 and lets it pass,
