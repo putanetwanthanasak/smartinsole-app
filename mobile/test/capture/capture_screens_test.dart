@@ -148,6 +148,134 @@ void main() {
     });
   });
 
+  // S12: a board without battery measurement (battery_pct 255).
+  group('manual battery check (S12)', () {
+    Future<void> pumpCaptureHome(WidgetTester tester) async {
+      await pumpApp(
+        tester,
+        initialRoute: Routes.capture,
+        now: rig.now,
+        overrides: rig.overrides,
+        settle: false,
+      );
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+
+    /// The list builds lazily and the confirmation rows push the form
+    /// down: back to the top, then down until [key] is on screen.
+    Future<void> reveal(WidgetTester tester, String key) async {
+      await tester.drag(find.byType(Scrollable).first, const Offset(0, 3000));
+      await tester.pump();
+      await tester.scrollUntilVisible(
+        byKey(key),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pump();
+    }
+
+    Future<void> typeCode(WidgetTester tester, String code) async {
+      await reveal(tester, 'capture-code');
+      await typeInto(tester, 'capture-code', code);
+    }
+
+    Future<VoidCallback?> start(WidgetTester tester) async {
+      await reveal(tester, 'capture-start');
+      return tester.widget<FilledButton>(byKey('capture-start')).onPressed;
+    }
+
+    Future<void> tick(WidgetTester tester, String side) async {
+      await reveal(tester, 'capture-battery-check-$side');
+      await tester.tap(byKey('capture-battery-check-$side'));
+      await tester.pump();
+    }
+
+    Future<bool?> ticked(WidgetTester tester, String side) async {
+      await reveal(tester, 'capture-battery-check-$side');
+      return tester
+          .widget<CheckboxListTile>(byKey('capture-battery-check-$side'))
+          .value;
+    }
+
+    testWidgets('one foot 255: SI- needs its check; TEST- does not', (
+      tester,
+    ) async {
+      rig.dispose();
+      rig = WidgetRig(leftBattery: 255);
+      await pumpCaptureHome(tester);
+      expect(
+        find.textContaining('battery not measured (USB/255)'),
+        findsWidgets,
+      );
+      expect(byKey('capture-battery-check-L'), findsOneWidget);
+      expect(byKey('capture-battery-check-R'), findsNothing);
+      expect(
+        find.textContaining(
+          "I charged this insole's battery fully or measured it at ≥ 3.9 V "
+          'just now.',
+        ),
+        findsOneWidget,
+      );
+      await typeCode(tester, 'SI-005');
+      await fillStudyFields(tester);
+      expect(await start(tester), isNull);
+      await tick(tester, 'L');
+      expect(await ticked(tester, 'L'), isTrue);
+      expect(await start(tester), isNotNull);
+      await tick(tester, 'L');
+      expect(await start(tester), isNull);
+      // TEST-: allowed without it.
+      await typeCode(tester, 'TEST-005');
+      expect(await start(tester), isNotNull);
+      await reveal(tester, 'capture-battery-check-L');
+      expect(find.textContaining('Optional for TEST- codes'), findsOneWidget);
+    });
+
+    testWidgets('both feet 255: each needs its own; recorded; the next '
+        'session starts unticked', (tester) async {
+      rig.dispose();
+      rig = WidgetRig(leftBattery: 255, rightBattery: 255);
+      await pumpCaptureHome(tester);
+      await typeCode(tester, 'SI-003');
+      await fillStudyFields(tester);
+      await tick(tester, 'L');
+      expect(await start(tester), isNull);
+      // Short of the stale limit: both feet still streaming.
+      rig.t = rig.t.add(const Duration(milliseconds: 500));
+      await tick(tester, 'R');
+      expect(await start(tester), isNotNull);
+      await tester.ensureVisible(byKey('capture-start'));
+      await tester.tap(byKey('capture-start'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      final j = readJson(
+        File('${rig.research.path}/SI-003_20261110-090000/session.json'),
+      );
+      final t0 = DateTime(2026, 11, 10, 9).millisecondsSinceEpoch;
+      expect(j['batteryManualCheck'], {
+        'L': {'batteryManualCheck': true, 'batteryManualCheckUnixMs': t0},
+        'R': {'batteryManualCheck': true, 'batteryManualCheckUnixMs': t0 + 500},
+      });
+      // Back on the start screen: nothing carried to the next session.
+      await tester.tap(find.byTooltip('กลับ'));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(await ticked(tester, 'L'), isFalse);
+      expect(await ticked(tester, 'R'), isFalse);
+      await typeCode(tester, 'SI-007');
+      await fillStudyFields(tester);
+      expect(await start(tester), isNull);
+    });
+
+    testWidgets('a real 79 % shows no confirmation', (tester) async {
+      rig.dispose();
+      rig = WidgetRig(rightBattery: 79);
+      await pumpCaptureHome(tester);
+      expect(byKey('capture-battery-check-L'), findsNothing);
+      expect(byKey('capture-battery-check-R'), findsNothing);
+    });
+  });
+
   testWidgets('foot length outside 25.5–27.5 cm blocks an SI code, '
       'not a TEST code', (tester) async {
     await pumpApp(

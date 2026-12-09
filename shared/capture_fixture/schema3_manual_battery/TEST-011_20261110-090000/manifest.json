@@ -1,0 +1,22 @@
+{
+  "schema": 3,
+  "kind": "manifest",
+  "sessionId": "TEST-011_20261110-090000",
+  "files": [
+    {
+      "name": "TEST-011_00_calibration_a1.csv",
+      "size": 29317,
+      "sha256": "10f8b59dd582ad0af8422300859b97d7a4871cc426f2d38ff458743281a23d9c"
+    },
+    {
+      "name": "TEST-011_00_calibration_a1.json",
+      "size": 4229,
+      "sha256": "135aa8b0f8627d0026d7de787b1101724286b24a61f788dfa71cde333733fcbc"
+    },
+    {
+      "name": "session.json",
+      "size": 2447,
+      "sha256": "aba9414c7b0df3378241ef4caa3d2f02cbb87d1b3522d9635a35845125c81ae8"
+    }
+  ]
+}
