@@ -2112,3 +2112,18 @@ test with a board switched on 4 h later fails without the refresh
 (`LinkSearching`) and passes with it. On the Note 10 the long-wait check
 was stopped by the user after 16 min (2026-12-05), before it could show
 the 30-min case: SR checklist item 18.
+
+## 95. Boards without battery measurement (255) refuse every `SI-` capture **(user, 2026-12-09; the hardware team's insoles, firmware `insole_ble_v17`)** — RESOLVED in S12, build 1.0.0+10 (report 048)
+
+The +9 pre-check refused an `SI-` start on any foot reporting
+`battery_pct` 255, and the hardware team's insoles always report 255 /
+0 mV. S12 adds a per-session, per-foot researcher confirmation ("I
+charged this insole's battery fully or measured it at ≥ 3.9 V just
+now.") that lets the `SI-` start; the tick is saved in `session.json`
+and every sidecar, `load_capture.py check` prints it as INFO, and
+STUDY-CAPTURE keeps a battery log outside the app that each tick must
+match. User decisions (2026-12-09): a foot's tick also clears when that
+foot stops streaming, and a tick belongs to one subject code (1a); the
+goldens plus the Note 10 checkpoint stand in for emulator screenshots of
+the 255 state, since no mock preset reports 255 (2a).
+(Numbered 95 because 92–94 are taken on the unmerged ML-1 branch.)

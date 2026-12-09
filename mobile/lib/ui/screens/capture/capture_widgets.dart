@@ -213,7 +213,7 @@ class FootLinkRow extends StatelessWidget {
     final detail = [
       view.connection.name,
       if (view.batteryPct case final b?)
-        isExternalPower(b) ? 'USB power (no battery)' : 'battery $b %',
+        isExternalPower(b) ? 'battery not measured (USB/255)' : 'battery $b %',
       if (view.firmware != null) 'fw ${view.firmware}',
     ].join(' · ');
     return Container(

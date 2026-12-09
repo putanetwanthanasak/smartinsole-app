@@ -33,7 +33,13 @@ Calibration fakeCalibration(String id) => Calibration(
 /// session, on fake time. [skew] moves the wall clock without firing
 /// timers (a starved timer).
 class CaptureRig {
-  CaptureRig(this.async, {String code = 'TEST-001'}) {
+  CaptureRig(
+    this.async, {
+    String code = 'TEST-001',
+    int leftBattery = 90,
+    int rightBattery = 85,
+    Map<FootSide, DateTime> batteryManualCheck = const {},
+  }) {
     final clock = async.getClock(DateTime(2026, 11, 10, 9));
     now = () => clock.now().add(skew);
     left = FakeSource(FootSide.left, now: now)
@@ -44,10 +50,10 @@ class CaptureRig {
     root = Directory.systemTemp.createTempSync('capture_test_');
     left
       ..stream()
-      ..status(battery: 90);
+      ..status(battery: leftBattery);
     right
       ..stream()
-      ..status(battery: 85);
+      ..status(battery: rightBattery);
     // A first packet each, so both feet are streaming (as after pre-check).
     left.packet();
     async.elapse(const Duration(milliseconds: 7));
@@ -69,6 +75,7 @@ class CaptureRig {
       ),
       roomTempC: 25.5,
       seed: 7,
+      batteryManualCheck: batteryManualCheck,
     );
   }
 

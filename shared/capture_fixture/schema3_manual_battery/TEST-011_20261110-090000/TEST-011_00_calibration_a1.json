@@ -1,0 +1,202 @@
+{
+  "schema": 3,
+  "kind": "trial",
+  "sessionId": "TEST-011_20261110-090000",
+  "subject": "TEST-011",
+  "rehearsal": true,
+  "trial": 0,
+  "label": "calibration",
+  "gait": null,
+  "attempt": 1,
+  "painSide": null,
+  "rotation": null,
+  "csv": "TEST-011_00_calibration_a1.csv",
+  "columns": [
+    "unix_ms",
+    "device_ms",
+    "side",
+    "conn_session",
+    "seq",
+    "i",
+    "missing_before",
+    "saturated",
+    "calibrating",
+    "valid",
+    "fsr0_adc",
+    "fsr1_adc",
+    "fsr2_adc",
+    "fsr3_adc",
+    "fsr4_adc",
+    "fsr5_adc",
+    "fsr0_kpa",
+    "fsr1_kpa",
+    "fsr2_kpa",
+    "fsr3_kpa",
+    "fsr4_kpa",
+    "fsr5_kpa",
+    "accel_x_g",
+    "accel_y_g",
+    "accel_z_g",
+    "gyro_x_dps",
+    "gyro_y_dps",
+    "gyro_z_dps",
+    "temp_unix_ms",
+    "temp0_c",
+    "temp1_c",
+    "temp2_c",
+    "temp3_c",
+    "temp4_c",
+    "temp5_c",
+    "temp0_q",
+    "temp1_q",
+    "temp2_q",
+    "temp3_q",
+    "temp4_q",
+    "temp5_q"
+  ],
+  "plannedS": 10.0,
+  "startUnixMs": 1794276000007.0,
+  "endUnixMs": 1794276001607.001,
+  "durationS": 1.6000009765625,
+  "endReason": "stopped_early",
+  "valid": true,
+  "invalidReason": null,
+  "invalidSegments": [],
+  "gaps": [],
+  "feet": {
+    "L": {
+      "calibration": {
+        "deviceId": "L-001",
+        "rPulldownOhm": 10000.0,
+        "sensorAreaM2": 0.000113,
+        "channels": [
+          {
+            "index": 0,
+            "a": 123000.0,
+            "b": -1.05,
+            "offsetAdc": 12.0
+          },
+          {
+            "index": 1,
+            "a": 123000.0,
+            "b": -1.05,
+            "offsetAdc": 12.0
+          },
+          {
+            "index": 2,
+            "a": 123000.0,
+            "b": -1.05,
+            "offsetAdc": 12.0
+          },
+          {
+            "index": 3,
+            "a": 123000.0,
+            "b": -1.05,
+            "offsetAdc": 12.0
+          },
+          {
+            "index": 4,
+            "a": 123000.0,
+            "b": -1.05,
+            "offsetAdc": 12.0
+          },
+          {
+            "index": 5,
+            "a": 123000.0,
+            "b": -1.05,
+            "offsetAdc": 12.0
+          }
+        ]
+      },
+      "address": "X",
+      "firmware": "1.2",
+      "batteryStartPct": 255,
+      "externalPowerStart": true,
+      "batteryManualCheck": true,
+      "batteryManualCheckUnixMs": 1794275880000,
+      "batteryEndPct": 255,
+      "externalPowerEnd": true,
+      "packets": 10,
+      "samples": 80,
+      "missingPackets": 0,
+      "firstUnixMs": 1794276000020.0,
+      "lastUnixMs": 1794276001600.0,
+      "connSessions": [
+        1
+      ],
+      "temps": []
+    },
+    "R": {
+      "calibration": {
+        "deviceId": "R-001",
+        "rPulldownOhm": 10000.0,
+        "sensorAreaM2": 0.000113,
+        "channels": [
+          {
+            "index": 0,
+            "a": 123000.0,
+            "b": -1.05,
+            "offsetAdc": 12.0
+          },
+          {
+            "index": 1,
+            "a": 123000.0,
+            "b": -1.05,
+            "offsetAdc": 12.0
+          },
+          {
+            "index": 2,
+            "a": 123000.0,
+            "b": -1.05,
+            "offsetAdc": 12.0
+          },
+          {
+            "index": 3,
+            "a": 123000.0,
+            "b": -1.05,
+            "offsetAdc": 12.0
+          },
+          {
+            "index": 4,
+            "a": 123000.0,
+            "b": -1.05,
+            "offsetAdc": 12.0
+          },
+          {
+            "index": 5,
+            "a": 123000.0,
+            "b": -1.05,
+            "offsetAdc": 12.0
+          }
+        ]
+      },
+      "address": "X",
+      "firmware": "1.2",
+      "batteryStartPct": 85,
+      "externalPowerStart": false,
+      "batteryManualCheck": false,
+      "batteryManualCheckUnixMs": null,
+      "batteryEndPct": 85,
+      "externalPowerEnd": false,
+      "packets": 10,
+      "samples": 80,
+      "missingPackets": 0,
+      "firstUnixMs": 1794276000027.0,
+      "lastUnixMs": 1794276001607.0,
+      "connSessions": [
+        1
+      ],
+      "temps": []
+    }
+  },
+  "roomTempC": 25.5,
+  "appVersion": "1.0.0+1",
+  "timings": {
+    "calibrationS": 10.0,
+    "trialS": 30.0,
+    "practiceS": 5.0,
+    "endWarningS": 10,
+    "holdToActS": 2,
+    "minBatteryPct": 80
+  }
+}

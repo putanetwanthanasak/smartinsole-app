@@ -98,6 +98,24 @@ void main() {
       await golden(tester, 'capture_home_precheck_fail');
     });
 
+    // S12: both boards report 255; the left check is ticked, the right
+    // is not, so the right foot still blocks an SI- start.
+    testWidgets('capture_home_usb_confirm', (tester) async {
+      rig.dispose();
+      rig = WidgetRig(leftBattery: 255, rightBattery: 255);
+      await pumpApp(
+        tester,
+        initialRoute: Routes.capture,
+        now: rig.now,
+        overrides: rig.overrides,
+        settle: false,
+      );
+      await tester.pump(const Duration(milliseconds: 200));
+      await tester.tap(byKey('capture-battery-check-L'));
+      await tester.pump();
+      await golden(tester, 'capture_home_usb_confirm');
+    });
+
     testWidgets('capture_ready_calibration', (tester) async {
       await pumpCapture(
         tester,

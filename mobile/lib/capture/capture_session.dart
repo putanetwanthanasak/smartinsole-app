@@ -85,8 +85,11 @@ bool isTestBoard(String? calibrationId) =>
 
 /// Why a foot can't start a session (pre-check). Empty = ready.
 /// [rehearsal]: a `TEST-` code (false until a code is entered: the study
-/// rule applies). A board with no battery (USB power, `battery_pct` 255)
-/// is refused for `SI-` and allowed for `TEST-` (S10b).
+/// rule applies). A board that doesn't measure its battery (`battery_pct`
+/// 255) is refused for `SI-` until the researcher confirms a manual battery
+/// check for this foot ([manualBatteryCheck], S12); `TEST-` allows it
+/// either way. A real battery value below the minimum has no confirmation
+/// path.
 ///
 /// A calibration `device_id` ending in "-TEST" (a bench test board,
 /// FW-1) is refused for `SI-` too (S10b decision 5b): study data never
@@ -96,6 +99,7 @@ List<String> precheckIssues(
   required bool hasCalibration,
   bool rehearsal = false,
   String? calibrationId,
+  bool manualBatteryCheck = false,
 }) => [
   if (!v.usable) 'not streaming',
   if (v.usable && (v.kpa?.length ?? 0) != modelFsrCount)
@@ -103,9 +107,9 @@ List<String> precheckIssues(
   if (v.batteryPct == null)
     'battery unknown'
   else if (isExternalPower(v.batteryPct)) ...[
-    if (!rehearsal)
-      'no battery (USB power): SI- captures need the insole on its '
-          'battery; TEST- captures are allowed',
+    if (!rehearsal && !manualBatteryCheck)
+      'battery not measured (USB/255): SI- captures need the manual '
+          'battery check confirmed below; TEST- captures are allowed',
   ] else if (v.batteryPct! < CaptureTimings.minBatteryPct)
     'battery ${v.batteryPct} % < ${CaptureTimings.minBatteryPct} %',
   if (v.firmware == null) 'firmware unknown',
@@ -241,7 +245,14 @@ class CaptureSession extends ChangeNotifier {
     required this.seed,
     required this.createdAt,
     required this.trials,
+    this.batteryManualCheck = const {},
   }) : timings = CaptureTimings.of(subject.code);
+
+  /// The researcher's manual battery check per foot (S12): when it was
+  /// confirmed on the pre-check, for a board reporting `battery_pct` 255.
+  /// Given at [CaptureSession.create] only, never carried to another
+  /// session; written to `session.json` and every sidecar.
+  final Map<FootSide, DateTime> batteryManualCheck;
 
   /// A new session; writes `session.json` at once.
   factory CaptureSession.create({
@@ -250,6 +261,7 @@ class CaptureSession extends ChangeNotifier {
     required SubjectInfo subject,
     double? roomTempC,
     int? seed,
+    Map<FootSide, DateTime> batteryManualCheck = const {},
   }) {
     // The form already blocks these; a study session's files never hold a
     // volunteer outside the inclusion criteria, or with a field missing.
@@ -270,6 +282,7 @@ class CaptureSession extends ChangeNotifier {
       roomTempC: roomTempC,
       seed: s,
       createdAt: at,
+      batteryManualCheck: Map.unmodifiable(batteryManualCheck),
       trials: [
         TrialState(const TrialPlan.calibration()),
         for (var i = 0; i < order.length; i++)
@@ -318,6 +331,7 @@ class CaptureSession extends ChangeNotifier {
         j['createdUnixMs']! as int,
       ),
       trials: trials,
+      batteryManualCheck: _manualCheckFromJson(j['batteryManualCheck']),
     );
     session.calibrationSummary =
         j['calibrationSummary'] as Map<String, Object?>?;
@@ -481,6 +495,8 @@ class CaptureSession extends ChangeNotifier {
           'batteryStartPct': snap.of(side).batteryPct,
           // 255 above is "no battery"; said plainly (S10b).
           'externalPowerStart': isExternalPower(snap.of(side).batteryPct),
+          // The researcher's manual battery check for this session (S12).
+          ..._manualCheckJson(side),
         },
     };
     _recorder = TrialRecorder(
@@ -770,6 +786,23 @@ class CaptureSession extends ChangeNotifier {
     };
   }
 
+  Map<String, Object?> _manualCheckJson(FootSide side) => {
+    'batteryManualCheck': batteryManualCheck.containsKey(side),
+    'batteryManualCheckUnixMs':
+        batteryManualCheck[side]?.millisecondsSinceEpoch,
+  };
+
+  /// A session written before S12 has no field: no manual check.
+  static Map<FootSide, DateTime> _manualCheckFromJson(Object? j) => {
+    if (j is Map<String, Object?>)
+      for (final side in FootSide.values)
+        if (j[sideCode(side)] case {
+          'batteryManualCheck': true,
+          'batteryManualCheckUnixMs': final int ms,
+        })
+          side: DateTime.fromMillisecondsSinceEpoch(ms),
+  };
+
   void _saveSession() {
     writeJsonAtomic(File('${dir.path}/session.json'), {
       'schema': captureSchema,
@@ -779,6 +812,10 @@ class CaptureSession extends ChangeNotifier {
       'subject': subject.toJson(),
       'rehearsal': subject.code.rehearsal,
       'roomTempC': roomTempC,
+      'batteryManualCheck': {
+        for (final side in FootSide.values)
+          sideCode(side): _manualCheckJson(side),
+      },
       'orderSeed': seed,
       'order': [for (final g in order) g.id],
       'painSide': sideCode(subject.code.painSide),

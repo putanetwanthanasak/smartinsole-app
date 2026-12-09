@@ -6,10 +6,14 @@ workflow) and `docs/design/DESIGN-SPEC.md`. Wire format and thresholds:
 `docs/DATA-CONTRACT.md` and `docs/BLE-INTERFACE.md` win over everything else.
 Start each session with `/session <ID> [notes]` (`.claude/skills/session/SKILL.md`).
 
-## Frozen at 1.0.0+9 (user, final decision 2026-12-05)
+## Frozen at 1.0.0+10 (S12, 2026-12-09)
 
-The study runs on release **1.0.0+9** (SHA-256 `07edaed3218345d752c07ecf2a7b190cc834148dfb6640d3c98baf2168b99bad`,
-commit 0e68400, report 046). **No more app builds** and no code changes to
+The study runs on release **1.0.0+10** (report 048 has its SHA-256). The
+user froze the app at 1.0.0+9 on 2026-12-05 (SHA-256
+`07edaed3218345d752c07ecf2a7b190cc834148dfb6640d3c98baf2168b99bad`,
+commit 0e68400, report 046) and reopened it once, for S12 only: a board
+reporting battery 255 may start an `SI-` capture after the researcher's
+manual battery check (per session, per foot). **No more app builds** and no code changes to
 the app: not the expert text (thesis future work), not thresholds (they
 stay as shipped), not Model A. A problem found in SR is fixed in the
 firmware or the hardware, or recorded as a study limitation. The insoles
@@ -392,7 +396,11 @@ site name or strand a short last word. `lib/text/thai_break.dart`
   only Researcher's re-pair (`FootFinder.repair`) clears a binding.
 - **Battery 255** = no battery, USB power: show it with `batteryText`
   ("USB"), test it with `isExternalPower` (`ble_protocol.dart`); never
-  print `batteryPct` directly.
+  print `batteryPct` directly. On the capture pre-check it reads
+  "battery not measured (USB/255)" and needs the researcher's manual
+  battery check for an `SI-` start (S12): `precheckIssues(...,
+  manualBatteryCheck:)`, held only in `CaptureHomeScreen` state, saved
+  by `CaptureSession.create(batteryManualCheck:)`.
 
 ## Theme rules
 

@@ -208,6 +208,11 @@ is its report in `docs/reports/` (019 onward). In short:
 | SR-1, FW-1 | The real right board checked from the laptop (self-test sketch, no BLE); our firmware for the real boards (`firmware/insole/`, waits for the pin map) | 042, 043 |
 | S11 | 6 sites per foot (DATA-CONTRACT v1.7: v1.6 sites 0–5, a pressure sensor (thin-film FSR since 2026-12-02) and an NTC at each; the insoles keep 8 pads): data path, firmware, tools, Appendix C with a drift test; UI at 6 sites, release 1.0.0+7 | 044, 045 |
 | S10b | Study fixes: battery 255 "USB" and the `SI-` guard, board binding and re-pair, dots 7/10/12, Thai line breaks, no-photo finding; Note 10 checkpoint found a stuck reconnect scan (BACKLOG 91), fixed; **release 1.0.0+9, the frozen study build** | 046 |
+| S12 | Battery manual check: a board reporting 255 (no battery measurement, firmware `insole_ble_v17`) may start an `SI-` capture after the researcher's per-session, per-foot confirmation, saved in `session.json` and every sidecar; loader INFO line; battery log in STUDY-CAPTURE; **release 1.0.0+10, re-frozen** | 048 |
+
+**App frozen at 1.0.0+10 (S12, 2026-12-09).** The user reopened the
+freeze once, for the battery manual check only; everything below about
++9 holds for +10 (report 048 has its SHA-256).
 
 **App frozen at 1.0.0+9 (user, final decision 2026-12-05).** The study
 runs on build 1.0.0+9 (SHA-256 `07edaed3218345d752c07ecf2a7b190cc834148dfb6640d3c98baf2168b99bad`, built from commit
