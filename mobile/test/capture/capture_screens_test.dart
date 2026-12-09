@@ -267,6 +267,28 @@ void main() {
       expect(await start(tester), isNull);
     });
 
+    testWidgets('opening an older session clears the ticks', (tester) async {
+      rig.dispose();
+      rig = WidgetRig(leftBattery: 255);
+      rig.newSession(code: 'TEST-002').dispose();
+      await pumpCaptureHome(tester);
+      await tick(tester, 'L');
+      expect(await ticked(tester, 'L'), isTrue);
+      await reveal(tester, 'capture-session-TEST-002_20261110-090000');
+      await tester.tap(
+        find.descendant(
+          of: byKey('capture-session-TEST-002_20261110-090000'),
+          matching: find.byType(OutlinedButton),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.tap(find.byTooltip('กลับ'));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(await ticked(tester, 'L'), isFalse);
+    });
+
     testWidgets('a real 79 % shows no confirmation', (tester) async {
       rig.dispose();
       rig = WidgetRig(rightBattery: 79);

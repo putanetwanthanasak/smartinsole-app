@@ -70,6 +70,9 @@ class _CaptureHomeScreenState extends ConsumerState<CaptureHomeScreen> {
       double.tryParse(c.text.trim().replaceAll(',', '.'));
 
   Future<void> _open(CaptureSession session) async {
+    // A tick belongs to the session it was given to (or to none):
+    // opening any session, new or resumed, clears them all (S12).
+    setState(_manualCheck.clear);
     // While the session screen is open, alerts carry its stamp
     // (BACKLOG 40). Recording and its timing never depend on this.
     final stamp = captureStampOf(session.sessionId);
