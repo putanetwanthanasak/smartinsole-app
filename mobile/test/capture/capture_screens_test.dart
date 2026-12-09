@@ -289,6 +289,50 @@ void main() {
       expect(await ticked(tester, 'L'), isFalse);
     });
 
+    testWidgets('a foot that stops streaming loses its tick', (tester) async {
+      rig.dispose();
+      rig = WidgetRig(leftBattery: 255);
+      await pumpCaptureHome(tester);
+      await typeCode(tester, 'SI-005');
+      await fillStudyFields(tester);
+      await tick(tester, 'L');
+      expect(await start(tester), isNotNull);
+      // No packet for longer than the stale limit: both feet stop.
+      rig.t = rig.t.add(const Duration(seconds: 4));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(byKey('capture-battery-check-L'), findsNothing);
+      // The same board streams again: the box is back, unticked.
+      rig.left.packet();
+      rig.right.packet();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(await ticked(tester, 'L'), isFalse);
+      expect(await start(tester), isNull);
+    });
+
+    testWidgets('a tick belongs to one subject code', (tester) async {
+      rig.dispose();
+      rig = WidgetRig(leftBattery: 255);
+      await pumpCaptureHome(tester);
+      // Ticked before any code: the first valid code claims it.
+      await tick(tester, 'L');
+      await typeCode(tester, 'SI-005');
+      await fillStudyFields(tester);
+      expect(await ticked(tester, 'L'), isTrue);
+      expect(await start(tester), isNotNull);
+      // Another code: the tick is gone.
+      await typeCode(tester, 'SI-007');
+      expect(await ticked(tester, 'L'), isFalse);
+      expect(await start(tester), isNull);
+      // Ticked for SI-007, then the code changes to a TEST- code.
+      await tick(tester, 'L');
+      await typeCode(tester, 'TEST-007');
+      expect(await ticked(tester, 'L'), isFalse);
+      // TEST- starts without it; back to SI-007 needs a new tick.
+      expect(await start(tester), isNotNull);
+      await typeCode(tester, 'SI-007');
+      expect(await start(tester), isNull);
+    });
+
     testWidgets('a real 79 % shows no confirmation', (tester) async {
       rig.dispose();
       rig = WidgetRig(rightBattery: 79);

@@ -44,9 +44,43 @@ class _CaptureHomeScreenState extends ConsumerState<CaptureHomeScreen> {
   Directory? _root;
 
   /// Manual battery checks confirmed on this screen (S12), per foot: when,
-  /// and for which board. Only screen state: cleared when a session starts
-  /// and gone when the screen closes, so never carried to the next session.
-  final _manualCheck = <FootSide, ({DateTime at, String board})>{};
+  /// for which board, and for which subject code (null: ticked before a
+  /// valid code was typed; the first valid code then claims it). Only
+  /// screen state, never carried to the next session: cleared when any
+  /// session opens and gone when the screen closes; a foot's tick is
+  /// dropped when that foot stops streaming, and every tick when the code
+  /// changes from the one it belongs to (user decision 1a, 2026-12-09).
+  final _manualCheck =
+      <FootSide, ({DateTime at, String board, String? code})>{};
+
+  /// The subject code changed: a tick keeps only its own code.
+  void _codeChanged() {
+    final code = _subject?.code;
+    setState(() {
+      for (final MapEntry(key: side, value: c)
+          in _manualCheck.entries.toList()) {
+        if (c.code == null) {
+          if (code != null) {
+            _manualCheck[side] = (at: c.at, board: c.board, code: code);
+          }
+        } else if (c.code != code) {
+          _manualCheck.remove(side);
+        }
+      }
+    });
+  }
+
+  /// A foot that stops streaming loses its tick: the researcher confirms
+  /// again after the board is back.
+  void _dropNotStreaming(DisplaySnapshot? snap) {
+    if (snap == null) return;
+    final gone = [
+      for (final side in _manualCheck.keys)
+        if (!snap.of(side).usable) side,
+    ];
+    if (gone.isEmpty) return;
+    setState(() => gone.forEach(_manualCheck.remove));
+  }
 
   @override
   void initState() {
@@ -112,6 +146,7 @@ class _CaptureHomeScreenState extends ConsumerState<CaptureHomeScreen> {
   Map<FootSide, DateTime> _validManualChecks(DisplaySnapshot? snap) => {
     for (final MapEntry(key: side, value: c) in _manualCheck.entries)
       if (snap != null &&
+          snap.of(side).usable &&
           isExternalPower(snap.of(side).batteryPct) &&
           c.board == _board(side))
         side: c.at,
@@ -226,6 +261,10 @@ class _CaptureHomeScreenState extends ConsumerState<CaptureHomeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(
+      displaySnapshotProvider,
+      (_, next) => _dropNotStreaming(next.value),
+    );
     final snap = ref.watch(displaySnapshotProvider).value;
     final sources = {
       for (final side in FootSide.values)
@@ -301,6 +340,7 @@ class _CaptureHomeScreenState extends ConsumerState<CaptureHomeScreen> {
                           _manualCheck[side] = (
                             at: ref.read(clockProvider)(),
                             board: _board(side),
+                            code: _subject?.code,
                           );
                         } else {
                           _manualCheck.remove(side);
@@ -344,7 +384,7 @@ class _CaptureHomeScreenState extends ConsumerState<CaptureHomeScreen> {
                   hintText: 'SI-001 (TEST-001 = rehearsal)',
                   errorText: codeError ? 'Use SI-nnn or TEST-nnn' : null,
                 ),
-                onChanged: (_) => setState(() {}),
+                onChanged: (_) => _codeChanged(),
               ),
               Text('Sex$optional', style: AppText.secondary),
               SegmentedButton<Sex>(
