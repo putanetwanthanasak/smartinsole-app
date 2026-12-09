@@ -2114,7 +2114,7 @@ was stopped by the user after 16 min (2026-12-05), before it could show
 the 30-min case: SR checklist item 18.
 
 
-## 92. Model A study run, when the study data exists **(found in ML-1, report 047)** — OPEN — after IRB and data collection
+## 92. Model A study run, when the study data exists **(found in ML-1, report 047)** — PARTLY DONE: interim N=10 run in ML-2 (report 049); the final-N re-run is BACKLOG 99
 
 The ML-1 pipeline (`tools/model/`) has run only on SYNTHETIC and
 REHEARSAL data, whose numbers say nothing about real gait. When the SI-
@@ -2145,3 +2145,74 @@ on-device check), and laptop TFLite inference takes 0.09 ms, but the
 §7.5 phone figure (≤ 100 ms) and the drop-in itself need a separate
 post-study build with the files in `mobile/assets/models/`. Whether to
 make one is the user's decision.
+
+## 96. The walking gate rejects most windows of real walking **(found in ML-2, report 049)** — OPEN — user decision before the final-N run
+
+The window filter replays the app's step detector (summed load ≤ contactKpa
+marks swing). On the study insoles the summed load rarely falls that low
+during swing, so most gap-free windows of every gait fail the gate, and
+they fail at different rates per gait. The ML-2 gate rule triggered, so a
+no-gate sensitivity run exists (numbers in the local interim report only).
+The frozen config keeps the gate. Changing it for the final-N run would
+be a decision made on interim data; the same detector also decides when
+the app runs Model A. Options: keep it; replace it with a different
+walking test; or contactKpa per foot from the baseline. Decide before
+BACKLOG 99.
+
+## 97. App +10 cannot take a session baseline with the study insoles **(found in ML-2, report 049)** — OPEN — needs a post-study build (not decided)
+
+`baseline_window.dart` refuses every right foot: the right insole has no
+IMU, all-zero accel gives |a| = 0, and the movement gate reads that as
+"moved" on the first row. Its all-or-nothing notLoaded rule also refuses
+normal quiet standing on the left. Without both baselines
+`gait_estimator.dart` falls back to the rules (`noBaseline`), so Model A
+could not run in the app even if bundled (BACKLOG 94). ML-2 uses the
+user's fallback rule (`baseline_v2.py`) on the laptop. A post-study app
+fix would skip the IMU gate for a foot whose IMU reads all-zero and
+remove low-load rows instead of ending the baseline. Also: the deployable
+wrapper feeds masks = 1, so a field sensor failure reads as zeros.
+
+## 98. Insole hardware faults found in the first ten sessions **(found in ML-2, report 049)** — OPEN — hardware team, before subject 11
+
+List: `~/smartinsole-data/ml2/hardware_faults.md` (local, not in git).
+In short:
+- right IMU absent; left IMU intermittently all-zero
+- left DS18B20s mostly read 0.0 in many sessions; right DS18B20s degrade
+  in later sessions; every 0.0, 85.0 and negative reading is flagged
+  "normal" (the firmware or app quality flag does not catch them)
+- BLE link loss on both feet
+- three FSR channels dead for whole trials
+- R fsr0 changes scale between sessions (sensor or board change, which
+  the user is confirming)
+- R fsr2/fsr3, L fsr1 and the left heel FSR decline over the study
+
+Check, replace and recalibrate before subject 11.
+
+## 99. Final-N re-run of the frozen ML-2 config **(ML-2, report 049)** — OPEN — after the remaining subjects
+
+Run from a worktree at the frozen code (commit 5a1c60d, or report 049's
+branch tip; the 14 hashed files are identical). `train_ml2.py` refuses a
+later main, whose `load_capture.py` differs. Steps:
+1. Extract the new export read-only.
+2. `verify_inputs.py`.
+3. `make_clean_v2.py` with the same spec, extended only by mask ranges
+   for the new sessions, decided before looking at any results.
+4. `baseline_v2.py`.
+5. `train_ml2.py prep` / `run` (LOSO on all N) and `holdout` (train on
+   the first ten, test on the new subjects).
+
+Manual checks the code does not do (spec review, report 049 §5):
+- Before step 1, rename the interim `clean_v1/`, `clean_v2/` and
+  `ml2/baseline_v2.json` to `*-interim-n10`, because the frozen config
+  names these paths. `make_clean_v2` refuses an existing folder and
+  `baseline_v2` overwrites silently.
+- Before step 5, check the canonical digest of `ml2-config.json` against
+  `ml2-config.sha256`. Only `run` compares a digest, and only against
+  `prep`'s own `run.json`.
+- Give `holdout --epochs-from` only a run whose `run.json` has the
+  frozen digest.
+- Write every output under `~/smartinsole-data/`. Five of the scripts
+  do not refuse a repo path.
+
+No tuning against final-N results.
+

@@ -224,3 +224,57 @@ uv run tools/model/verify_export.py --selftest
 
 **ทำไมแอปตอนเก็บข้อมูลไม่ใช้โมเดล?** ตอนเก็บข้อมูลยังไม่มีข้อมูลให้เทรน และแอปถูกล็อกเวอร์ชันเพื่อให้
 ทุกคนในการศึกษาใช้แอปเดียวกัน
+
+---
+
+# ML-2: ข้อมูลจริงชุดแรก (interim N=10)
+
+รายงานของรอบนี้อยู่ที่ `docs/reports/049-ml2-interim-n10.md` **ผลตัวเลขทั้งหมดอยู่ที่
+`~/smartinsole-data/ml2/report-interim-N10.md` เท่านั้น** (ไม่อยู่ใน repo ระหว่างที่ยังเป็นผลชั่วคราว)
+และทุกตาราง/รูปมีคำว่า "interim N=10" กำกับไว้ เพราะยังเก็บอาสาสมัครไม่ครบ (~20 คน)
+
+## ลำดับขั้น
+
+1. **ตรวจข้อมูลก่อนใช้ (`verify_inputs.py`)** เทียบไฟล์ที่ทำ QC แล้ว (clean_v1) กับไฟล์ดิบ (RAW) ทีละช่อง
+   ต้องต่างกันแค่ "ช่องที่ถูกลบ" และจำนวนต้องตรงกับตาราง QC
+2. **clean_v2 (`make_clean_v2.py`)** สร้างชั้นข้อมูลใหม่จากสเปกที่อนุมัติ:
+   (ก) ปิด (mask) ช่อง FSR ที่อ่านได้ 0 ตลอดทั้ง trial ตามช่วงที่กำหนด
+   (ข) คืนค่าเซนเซอร์ส้นเท้า (fsr5) ที่ถูกลบเพราะชนเพดาน ADC จากไฟล์ดิบ พร้อมธง "clipped"
+   ทุกการเปลี่ยนแปลงบันทึกใน `CHANGES.csv`
+3. **ค่าฐานส่วนบุคคล (`baseline_v2.py`)** ลองกฎของแอปก่อน ถ้าแอปปฏิเสธใช้กฎสำรองที่อนุมัติ:
+   มัธยฐานรายช่องของแถว trial 00 ที่ valid ไม่อยู่ระหว่าง calibrate และมีแรงรวม > 10 kPa
+   (ข้ามการตรวจการขยับถ้าเท้านั้นไม่มี IMU) — กฎของแอปปฏิเสธเท้าขวาเสมอเพราะแผ่นขวาไม่มี IMU
+4. **หน้าต่าง + mask (`dataset_v2.py`)** ถ้าช่องใดมีค่าว่างในหน้าต่าง ช่องนั้นถูก mask ทั้งหน้าต่าง:
+   ใส่ค่ากลาง (neutral) หลัง normalize และใส่ mask = 0 เป็นอินพุตอีกช่อง; ทิ้งหน้าต่างที่ mask > 3 จาก 6 ช่องของเท้าใดเท้าหนึ่ง;
+   ใส่ค่ากลาง **หลัง** augmentation เสมอ (มี assert ตรวจ)
+5. **ล็อกการตั้งค่า (`train_ml2.py freeze`)** บันทึก config + SHA-256 ของโค้ดทุกไฟล์ที่เกี่ยวข้อง
+   ถ้าโค้ด 14 ไฟล์ที่ล็อกไว้เปลี่ยน ทุกคำสั่งจะปฏิเสธ; ส่วนตัว config ต้องเทียบ hash กับ `ml2-config.sha256` ด้วยมือก่อนรัน
+   (ดู BACKLOG 99) — กันการปรับแต่งจากผลของข้อมูลครบชุด
+6. **LOSO (`train_ml2.py run`)** โมเดลหลัก = FSR 12 ช่อง + mask 12 ช่อง; ablation = เพิ่ม IMU เท้าซ้าย;
+   ตรวจทางลัด (shortcut) = เทรนด้วย mask อย่างเดียว ต้องได้ใกล้ระดับเดา; การวิเคราะห์ความไว (sensitivity)
+   รายงานแยก และ**ไม่ใช้เลือกการตั้งค่า**
+7. **Export (`export_ml2.py`)** ห่อโมเดลให้รับอินพุต `[1,100,24]` ของแอป ชั้นแรกแบบตายตัวทิ้งช่อง IMU 12 ช่อง
+   และใส่ mask = 1 ทุกช่อง; `verify_export.py --imu-invariant` ยืนยันว่าเปลี่ยน IMU แล้วผลไม่เปลี่ยนเลย
+8. **อุณหภูมิ (`temperature_descriptive.py`)** สถิติเชิงพรรณนาเท่านั้น ไม่มีโมเดล
+9. **รายการความผิดปกติของฮาร์ดแวร์ (`hardware_faults.py`)** สำหรับทีมฮาร์ดแวร์
+
+## ข้อจำกัดที่ควรรู้ก่อนสอบ
+
+- กฎค่าฐานของแอปใช้กับแผ่นรองเท้าชุดนี้ไม่ได้ (เท้าขวาไม่มี IMU) จึงใช้กฎสำรองทุกคน — แอป +10 จึงรัน Model A ไม่ได้
+  แม้จะใส่ไฟล์โมเดลแล้วก็ตาม (BACKLOG 97)
+- ตัวกรอง "กำลังเดิน" (walking gate) ตัดหน้าต่างของการเดินจริงทิ้งเป็นส่วนใหญ่ เพราะแรงรวมช่วงยกเท้าไม่ลดถึง 10 kPa (BACKLOG 96)
+- ในแอป mask เป็น 1 ตลอด เซนเซอร์ที่เสียระหว่างใช้งานจึงถูกอ่านเป็นศูนย์จริง
+- rotated_foot มีทั้งเท้าบิดเข้าและเท้าบิดออก (protocol deviation) — รายงาน recall แยกสองแบบ
+
+## คำสั่ง (ML-2)
+
+```bash
+python3 -I tools/model/verify_inputs.py --selftest
+python3 -I tools/model/make_clean_v2.py --selftest
+python3 -I tools/model/baseline_v2.py --selftest
+uv run --offline tools/model/train_ml2.py prep --config ~/smartinsole-data/models/frozen/ml2-config.json --label "interim N=10" --out-root ~/smartinsole-data/models
+uv run --offline tools/model/train_ml2.py run --run-root <run root> --variant primary --seed 1
+uv run --offline tools/model/train_ml2.py summarize --run-root <run root>
+uv run --offline tools/model/export_ml2.py --run-root <run root>
+uv run --offline tools/model/verify_export.py <export folder> --imu-invariant
+```
