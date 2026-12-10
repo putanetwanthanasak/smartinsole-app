@@ -91,6 +91,15 @@ of writing.
   - The target of interest is per-class recall ≥ 80 %. v2's trial level
     comes from the v2 development run's saved predictions.
 
+### 1.3a Frozen development config
+
+`~/smartinsole-data/models/frozen/ml3v3-dev-config.json`, canonical
+SHA-256 `57c797c5743b491f610141477319fffa790eeaa5095fad3616ceb718e02c09c9`,
+made at commit `493a289` (code hashes of v2's frozen files plus the three
+v3 files inside). The development run uses this config and the same data
+manifest as the v2 development run (interim `clean_v2`, `baseline_v2.json`,
+`clean_v1/index.csv`).
+
 ### 1.4 Final run of v3 (after the freeze; secondary)
 
 `final_ml3.py final`, a separate runner with its own pins, lock
