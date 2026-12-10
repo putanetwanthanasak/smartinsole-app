@@ -950,6 +950,7 @@ collection, retire it as FLUTTER-PLAN says. The phone CSV format differs
 from the web app's (long format, unix time per sample, `seq`, raw ADC,
 gaps), so `tools/capture/load_capture.py` does not read web-app exports.
 
+
 ## 36. The study build needs a connect path that isn't the debug screen **(found in S4C)** — RESOLVED (S8B)
 
 Resolved in S8B: the Connection screen (Home's foot tiles, the No-data
@@ -1845,6 +1846,7 @@ its side byte (rule 8), the event log line read "disconnected by user".
 That is misleading in a diagnostic log. Log the refusal reason
 ("wrong side") instead. Log text only; behaviour is correct.
 
+
 ## 78. The real right board runs a self-test sketch, no BLE **(found in SR-1, report 042)** — OPEN: FW-1
 
 The hardware team's right board, on its own ESP32 USB-Serial/JTAG port,
@@ -2083,6 +2085,7 @@ backup and Delete from phone (STUDY-CAPTURE, Export step 6). The clear
 never touches settings (binding, sound, name…). The greeting name stays
 "อาสาสมัคร" for every participant, never a real name (IRB: codes only;
 STUDY-CAPTURE step 0).
+
 
 ## 91. A reconnect scan that runs longer than 30 min never finds a board that comes on later **(found at the S10b Note 10 checkpoint, report 046 §6, 2026-12-05)** — RESOLVED in S10b, build 1.0.0+9 (report 046); the on-phone long-wait check moves to SR checklist item 18
 
