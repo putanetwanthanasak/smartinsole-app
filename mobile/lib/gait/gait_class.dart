@@ -18,6 +18,14 @@ enum GaitClass {
 /// Who produced a [GaitResult].
 enum GaitSource { rules, model }
 
+/// Why there is no result for a stride where the model would have run
+/// (S13).
+enum GaitUnavailable {
+  /// More FSR channels of a foot are invalid in the window than training
+  /// allowed (`validity.maxMaskedFsrPerFoot`): no guess is shown.
+  notEnoughSensors,
+}
+
 /// Why a result came from the rules rather than Model A.
 enum RulesBecause {
   /// No usable model in `assets/models/`, or no model result for this

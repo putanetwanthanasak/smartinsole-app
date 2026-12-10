@@ -6,12 +6,13 @@
 
 The weights are untrained (fixed seed): the file only proves the slot, i.e.
 that the app loads a model of the contract's shapes, feeds it the 24
-channels in the order of shared/model_input.json, preprocesses them as
-training does ("ทางเอ", tools/model/preprocess.py: baseline subtracted, then
-Min-Max with normalization.json), and runs it fast enough. It is never a
-gait result.
+channels in the order of shared/model_input_v4.json and the 12 FSR validity
+masks after them (S13), preprocesses them as training does ("ทางเอ",
+tools/model/preprocess.py: baseline subtracted, then Min-Max with
+normalization.json; a masked FSR written as 0), and runs it fast enough. It
+is never a gait result.
 
-DATA-CONTRACT v1.7 §7.1/§7.2: input [1, 100, 24] float32; outputs gait_probs
+DATA-CONTRACT v1.7 §7.1/§7.2 (S13 v4): input [1, 100, 36] float32; outputs gait_probs
 [1, 5] (softmax) and gait_embedding [1, 32] (the layer before softmax). The
 model is converted with TFLite builtin ops only; the real model must be too
 (the app bundles no Flex delegate).
@@ -22,7 +23,8 @@ Writes, in mobile/assets/models_dummy/:
                       capture fixture's rows after its baseline (the
                       fixture's calibration trial, per-foot median)
   check.json          the fixture's first 100 rows, that baseline, the
-                      preprocessed window, and this interpreter's outputs
+                      masks (one FSR masked), the preprocessed 36-wide
+                      window, and this interpreter's outputs
                       for it (the app's on-device check compares against
                       these)
 
@@ -42,7 +44,7 @@ import tensorflow as tf  # noqa: E402
 import preprocess  # noqa: E402  (tools/model/preprocess.py, beside this file)
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-MODEL_INPUT = ROOT / "shared" / "model_input.json"
+MODEL_INPUT = ROOT / "shared" / "model_input_v4.json"
 FIXTURE = ROOT / "shared" / "capture_fixture" / "schema3" / "expected.json"
 FIXTURE_SESSION = (ROOT / "shared" / "capture_fixture" / "schema3"
                    / "TEST-010_20261110-090000")
@@ -110,15 +112,26 @@ def main() -> None:
     # Dummy only: a constant fixture channel gets a range of 1.
     maxs = [hi if hi > lo else lo + 1.0 for lo, hi in zip(mins, maxs)]
 
-    tflite = convert(build_model(window, channels))
+    masks = [1.0] * len(spec["validityChannels"])
+    masks[2] = 0.0  # L fsr2: a masked channel is written as 0 (S13)
+    width = channels + len(masks)
+    tflite = convert(build_model(window, width))
 
     raw = rows[:window]
-    norm = np.asarray(preprocess.apply(raw, baseline, mins, maxs), dtype=np.float32)
+    norm24 = preprocess.apply(raw, baseline, mins, maxs)
+    fsr = len(masks) // 2
+    per_foot = channels // 2
+    for k, m in enumerate(masks):
+        if m == 0:
+            c = (k // fsr) * per_foot + k % fsr
+            for r in norm24:
+                r[c] = 0.0
+    norm = np.asarray([list(r) + masks for r in norm24], dtype=np.float32)
 
     interp = tf.lite.Interpreter(model_content=tflite)
     interp.allocate_tensors()
     (inp,) = interp.get_input_details()
-    assert list(inp["shape"]) == [1, window, channels], inp["shape"]
+    assert list(inp["shape"]) == [1, window, width], inp["shape"]
     interp.set_tensor(inp["index"], norm[np.newaxis])
     interp.invoke()
     outs = {}
@@ -135,7 +148,7 @@ def main() -> None:
             preprocess.normalization_json(
                 mins, maxs, spec,
                 "DUMMY (S8A; 24 channels since S11, 28 in S8D-S10; baseline "
-                "+ Min-Max since S9): min/max over shared/capture_fixture/"
+                "+ Min-Max since S9; input v4 with 12 masks since S13): min/max over shared/capture_fixture/"
                 "schema3 rows after its calibration baseline, not a training "
                 "set. Made by tools/model/make_dummy_model.py."),
             indent=2,
@@ -147,12 +160,13 @@ def main() -> None:
             {
                 "version": spec["version"],
                 "about": "The capture fixture's first rows, the baseline, the "
-                "window preprocessed with them and normalization.json "
+                "masks, the window preprocessed with them and normalization.json "
                 "(tools/model/preprocess.py), and the dummy's outputs from "
                 f"Python TFLite (tensorflow {tf.__version__}). The app's model "
                 "check must reproduce them.",
                 "rows": raw,
                 "baseline": baseline,
+                "masks": masks,
                 "window": [[float(v) for v in r] for r in norm],
                 "gait_probs": [float(v) for v in probs],
                 "gait_embedding": [float(v) for v in emb],

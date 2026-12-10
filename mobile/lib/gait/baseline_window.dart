@@ -1,45 +1,28 @@
 import '../ble/ble_protocol.dart';
+import '../ble/packets.dart';
 import '../config/thresholds.dart';
+import '../device/model_channels.dart';
 import '../rules/walking_gate.dart';
+import 'fsr_validity.dart';
 import 'preprocess.dart';
 
 /// Why a quiet-standing baseline was not made. The names are the shared
-/// failure ids: `tools/model/preprocess.py` and
-/// `shared/test_vectors/baseline/expected.json` use the same strings.
+/// failure ids (`tools/model/app_s13.py`,
+/// `shared/test_vectors/fsr_validity/`).
 enum BaselineFailure {
-  /// A packet was lost: the median would be over a hole.
-  lostPackets,
-
-  /// A foot reconnected (new streaming session) mid-recording.
-  reconnected,
-
-  /// A TARE was running on a board.
-  calibrating,
-
-  /// The researcher marked part of the trial invalid (capture trial 00
-  /// only; a live recording has no marks).
-  markedInvalid,
-
   /// The insole does not give the 12 model channels (not 6 FSR).
   wrongInsole,
 
-  /// The walking gate turned on: the person moved.
-  moved,
-
-  /// A foot's summed pressure fell to `steps.contactKpa` or below: it was
-  /// not standing on that insole.
-  notLoaded,
-
-  /// The rows ended with fewer than [FootBaselineWindow.minSamples] kept
-  /// (capture trial 00 only, e.g. a 10 s rehearsal calibration).
-  tooShort,
+  /// Fewer than `baselineMinRows` samples were kept: the person was not
+  /// standing on that insole, moved, or the recording was too short.
+  tooFewRows,
 
   /// A foot stopped streaming (the Researcher screen's read-time check;
   /// never from [FootBaselineWindow]).
   stopped,
 }
 
-/// One sample as the baseline rules see it, from the 50 Hz path
+/// One sample as the baseline rule sees it, from the 50 Hz path
 /// (`BaselineRecorder`) or from a capture trial's CSV row
 /// (`lib/capture/trial_baseline.dart`).
 class BaselineRow {
@@ -49,9 +32,11 @@ class BaselineRow {
     required this.missingBefore,
     required this.calibrating,
     required this.valid,
+    required this.saturated,
+    required this.fsrAdc,
     required this.fsrKpa,
     required this.accelG,
-    required this.model,
+    required this.gyroDps,
   });
 
   final double unixMs;
@@ -66,114 +51,162 @@ class BaselineRow {
 
   /// False inside a segment the researcher marked invalid.
   final bool valid;
+
+  /// The packet's saturated flag.
+  final bool saturated;
+  final List<int> fsrAdc;
   final List<double> fsrKpa;
   final List<double> accelG;
-
-  /// The foot's 12 model channels (`footModelChannels`), or null when the
-  /// insole does not have 6 FSR.
-  final List<double>? model;
+  final List<double> gyroDps;
 }
 
-/// The one baseline function (S9, BACKLOG 74, DATA-CONTRACT §7.1) for one
-/// foot: the Researcher recording and capture trial 00 both feed it, and
-/// `tools/model/preprocess.py foot_baseline_window` is its port, matched
-/// on `shared/test_vectors/baseline/`.
+/// The one baseline function (S13, `model_preprocess_v2.json`) for one
+/// foot: the Researcher recording and capture trial 00 both feed it. It is
+/// the rule ML-2 trained with (`tools/model/baseline_v2.py fallback_foot`;
+/// port `tools/model/app_s13.py foot_baseline`, matched on
+/// `shared/test_vectors/fsr_validity/` and on the dev sessions, report
+/// 051).
 ///
-/// Rows are taken in order. The first [samples] rows that pass make the
-/// window (`baselineSeconds` × 50 Hz: that much sample time, rule 1); rows
-/// after it are ignored. Rows that end before it ([end]) with every rule
-/// passed still give a baseline from at least [minSamples] rows
-/// (`baselineToleranceSamples` short). Any row before then that breaks a rule ends it
-/// with a [BaselineFailure], checked in this order: a new session after
-/// the first row, packets lost after the first row, a TARE, a row marked
-/// invalid, not 6 FSR, the walking gate on, summed kPa at or below
-/// `steps.contactKpa`.
+/// Every row is taken; the decision is made at [end], over the whole
+/// recording. FSR validity ([fsrFlags]) is computed over all rows. The IMU
+/// works if any row has a non-zero accel; only then does the walking gate
+/// run (on rows whose 6 axes are not all zero). A row is kept unless it is
+/// marked invalid or calibrating; on a working IMU, unless its axes are all
+/// zero or the gate is on; and unless its summed valid kPa is at or below
+/// `steps.contactKpa`. With at least `baselineMinRows` kept rows each
+/// channel's value is the median of its kept valid values (null if none).
 class FootBaselineWindow {
   FootBaselineWindow({
+    required this.side,
     required this.samples,
-    int? minSamples,
-    required int walkingWindowMs,
-    required double walkingAccelG,
-    required this.contactKpa,
-  }) : minSamples = minSamples ?? samples,
-       _gate = WalkingGate(windowMs: walkingWindowMs, accelG: walkingAccelG);
+    required this.minRows,
+    required this.walkingWindowMs,
+    required this.walkingAccelG,
+    required this.validity,
+  });
 
   /// [PreprocessSpec.baselineSeconds] at 50 Hz, with this app's thresholds.
-  FootBaselineWindow.of(PreprocessSpec spec, Thresholds thresholds)
-    : this(
+  FootBaselineWindow.of(
+    FootSide side,
+    PreprocessSpec spec,
+    Thresholds thresholds,
+    ValiditySpec validity,
+  ) : this(
+        side: side,
         samples: windowSamples(spec),
-        minSamples: windowSamples(spec) - spec.baselineToleranceSamples,
+        minRows: spec.baselineMinRows,
         walkingWindowMs: thresholds.walkingWindowMs,
         walkingAccelG: thresholds.walkingAccelG,
-        contactKpa: thresholds.stepContactKpa,
+        validity: validity,
       );
 
-  /// Rows in the window: `baselineSeconds` of 20 ms samples.
+  /// Rows in the live recording: `baselineSeconds` of 20 ms samples.
   static int windowSamples(PreprocessSpec spec) =>
       spec.baselineSeconds *
       Duration.millisecondsPerSecond ~/
       SensorLayout.sampleSpacingMs;
 
+  final FootSide side;
+
+  /// How many rows the live recording takes ([full]).
   final int samples;
+  final int minRows;
+  final int walkingWindowMs;
+  final double walkingAccelG;
+  final ValiditySpec validity;
 
-  /// The fewest rows that still give a baseline when the rows [end] early.
-  final int minSamples;
-  final double contactKpa;
-  final WalkingGate _gate;
-
-  final rows = <List<double>>[];
-  int? _session;
+  final _rows = <BaselineRow>[];
   BaselineFailure? _failure;
-  bool _endedShort = false;
+  List<double?>? _values;
+  int _kept = 0;
+  bool _ended = false;
+  bool _imuWorking = false;
 
   BaselineFailure? get failure => _failure;
 
-  bool get complete => _failure == null && rows.length >= samples;
+  /// Rows taken so far.
+  int get rowCount => _rows.length;
 
-  /// 0–1 of the window filled.
-  double get progress => rows.length >= samples ? 1 : rows.length / samples;
+  /// Rows kept by the rule (after [end]).
+  int get keptRows => _kept;
 
-  /// Takes one row; returns the failure it caused, if any. Rows after the
-  /// window is complete or has failed are ignored.
+  /// Whether the foot's IMU worked (after [end]).
+  bool get imuWorking => _imuWorking;
+
+  /// The live recording has its [samples] rows.
+  bool get full => _rows.length >= samples;
+
+  /// 0–1 of the live recording filled.
+  double get progress => full ? 1 : _rows.length / samples;
+
+  /// Takes one row; returns the failure it caused, if any (only
+  /// [BaselineFailure.wrongInsole]). Rows after [end] or a failure are
+  /// ignored.
   BaselineFailure? add(BaselineRow r) {
-    if (_failure != null || complete) return null;
-    final first = _session == null;
-    if (!first && r.session != _session) {
-      return _failure = BaselineFailure.reconnected;
+    if (_failure != null || _ended) return null;
+    if (r.fsrKpa.length != modelFsrCount || r.fsrAdc.length != modelFsrCount) {
+      return _failure = BaselineFailure.wrongInsole;
     }
-    if (!first && r.missingBefore > 0) {
-      return _failure = BaselineFailure.lostPackets;
-    }
-    if (r.calibrating) return _failure = BaselineFailure.calibrating;
-    if (!r.valid) return _failure = BaselineFailure.markedInvalid;
-    final model = r.model;
-    if (model == null) return _failure = BaselineFailure.wrongInsole;
-    _session = r.session;
-    if (_gate.add(r.unixMs, r.accelG)) return _failure = BaselineFailure.moved;
-    var load = 0.0;
-    for (final k in r.fsrKpa) {
-      load += k;
-    }
-    if (load <= contactKpa) return _failure = BaselineFailure.notLoaded;
-    rows.add(model);
+    _rows.add(r);
     return null;
   }
 
-  /// No more rows will come: a window with fewer than [minSamples] rows by
-  /// now is [tooShort].
+  /// No more rows will come: decide. Returns the failure, if any.
   BaselineFailure? end() {
-    if (_failure == null && !complete) {
-      if (rows.length >= minSamples) {
-        _endedShort = true;
-      } else {
-        _failure = BaselineFailure.tooShort;
-      }
+    if (_ended) return _failure;
+    _ended = true;
+    if (_failure != null) return _failure;
+    final rows = _rows;
+    final flags = fsrFlags(
+      side,
+      adc: [for (final r in rows) r.fsrAdc],
+      kpa: [for (final r in rows) r.fsrKpa],
+      saturated: [for (final r in rows) r.saturated],
+      run: gapFreeRuns(
+        [for (final r in rows) r.session],
+        [for (final r in rows) r.missingBefore],
+      ),
+      p: validity,
+    );
+    bool zero(BaselineRow r) =>
+        r.accelG.every((v) => v == 0) && r.gyroDps.every((v) => v == 0);
+    _imuWorking = rows.any((r) => !zero(r) && r.accelG.any((a) => a != 0));
+    final gate = WalkingGate(windowMs: walkingWindowMs, accelG: walkingAccelG);
+    final kept = <int>[];
+    for (var i = 0; i < rows.length; i++) {
+      final r = rows[i];
+      bool? moving;
+      if (_imuWorking && !zero(r)) moving = gate.add(r.unixMs, r.accelG);
+      if (!r.valid || r.calibrating) continue;
+      if (_imuWorking && (moving == null || moving)) continue;
+      if (validLoad(r.fsrKpa, flags[i]) <= validity.loadKpa) continue;
+      kept.add(i);
     }
-    return _failure;
+    _kept = kept.length;
+    if (kept.length < minRows) return _failure = BaselineFailure.tooFewRows;
+    double? med(List<double> v) => v.isEmpty ? null : medianOf(v);
+    final axes = rows[kept.first].accelG.length;
+    _values = [
+      for (var k = 0; k < modelFsrCount; k++)
+        med([
+          for (final i in kept)
+            if (flags[i][k] == null) rows[i].fsrKpa[k],
+        ]),
+      for (var c = 0; c < axes; c++)
+        med([
+          for (final i in kept)
+            if (!zero(rows[i])) rows[i].accelG[c],
+        ]),
+      for (var c = 0; c < axes; c++)
+        med([
+          for (final i in kept)
+            if (!zero(rows[i])) rows[i].gyroDps[c],
+        ]),
+    ];
+    return null;
   }
 
-  /// The per-channel median, once [complete], or once [end] found at least
-  /// [minSamples] rows.
-  List<double>? get values =>
-      complete || (_endedShort && _failure == null) ? footBaseline(rows) : null;
+  /// The foot's 12 baseline values (null per channel with no valid value),
+  /// once [end] accepted the recording.
+  List<double?>? get values => _values;
 }

@@ -12,6 +12,8 @@ import 'package:smartinsole/text/thai_break.dart';
 import 'package:smartinsole/ui/screens/alerts/alert_view.dart';
 import 'package:smartinsole/ui/clock.dart';
 import 'package:smartinsole/ui/screens/foot_check/foot_check_copy.dart';
+import 'package:smartinsole/ui/screens/my_feet/gait_copy.dart'
+    show notEnoughSensorsLine;
 import 'package:smartinsole/ui/screens/my_feet/my_feet_copy.dart';
 import 'package:smartinsole/ui/theme/typography.dart';
 
@@ -181,6 +183,19 @@ void main() {
       );
     },
   );
+
+  test('the Gait tab keeps "อ่านค่าไม่ได้" and "ท่าเดิน" in "not enough '
+      'sensors" (S13)', () {
+    // The estimate card's text column: the screen less 152 dp.
+    for (final phrase in ['อ่านค่าไม่ได้', 'ท่าเดิน']) {
+      expectTogetherAtEverySize(
+        notEnoughSensorsLine,
+        keepTogether(phrase),
+        AppText.secondary,
+        [for (var w = 168.0; w <= 340; w += 1) w],
+      );
+    }
+  });
 
   // S10: every site name with its side, in the TEMP_DELTA detail and the
   // pressure details (the BACKLOG 69 case was "ส้นเท้า / ด้านนอก").

@@ -1,0 +1,109 @@
+{
+  "version": 4,
+  "about": "Model A input for app 1.0.1+ (S13, user decision 2026-12-10): the version-3 channels (24, same order, units and pairing; shared/model_input.json stays as the frozen ML-2 v2 config hashed it) followed by 12 validity masks, one per FSR channel (1 = valid, 0 = masked): tensor [1, windowSamples, 36]. A masked channel's value may be any finite number; the model replaces it with its training neutral value. The model is the frozen ML-2 v2 core re-exported with a mask-aware wrapper (tools/model/export_ml2_masked.py) for the app only; thesis results come from the tag ml2-v2-frozen. The app computes the masks with the rules in 'validity', mirrored by tools/model/app_s13.py and matched on shared/test_vectors/fsr_validity/.",
+  "sampleRateHz": 50,
+  "windowSamples": 100,
+  "strideSamples": 50,
+  "fsrChannelsPerFoot": 6,
+  "units": {
+    "fsr": "kPa",
+    "accel": "g",
+    "gyro": "deg/s"
+  },
+  "channels": [
+    "L_fsr0_kpa",
+    "L_fsr1_kpa",
+    "L_fsr2_kpa",
+    "L_fsr3_kpa",
+    "L_fsr4_kpa",
+    "L_fsr5_kpa",
+    "L_accel_x_g",
+    "L_accel_y_g",
+    "L_accel_z_g",
+    "L_gyro_x_dps",
+    "L_gyro_y_dps",
+    "L_gyro_z_dps",
+    "R_fsr0_kpa",
+    "R_fsr1_kpa",
+    "R_fsr2_kpa",
+    "R_fsr3_kpa",
+    "R_fsr4_kpa",
+    "R_fsr5_kpa",
+    "R_accel_x_g",
+    "R_accel_y_g",
+    "R_accel_z_g",
+    "R_gyro_x_dps",
+    "R_gyro_y_dps",
+    "R_gyro_z_dps"
+  ],
+  "validityChannels": [
+    "L_fsr0_valid",
+    "L_fsr1_valid",
+    "L_fsr2_valid",
+    "L_fsr3_valid",
+    "L_fsr4_valid",
+    "L_fsr5_valid",
+    "R_fsr0_valid",
+    "R_fsr1_valid",
+    "R_fsr2_valid",
+    "R_fsr3_valid",
+    "R_fsr4_valid",
+    "R_fsr5_valid"
+  ],
+  "pairing": {
+    "about": "How the two feet's samples form one 24-channel row (mobile/lib/device/model_channels.dart pairFeet; tools/capture/load_capture.py). The feet have separate clocks and sample instants, so rows are paired by unix time.",
+    "timeBase": "L",
+    "toleranceMs": 10,
+    "rule": "Each left sample (ascending unix_ms) takes the right sample nearest in unix_ms within +-toleranceMs inclusive, ties to the earlier one; each right sample is used at most once, in order; a left sample with none in reach gives no row."
+  },
+  "validity": {
+    "about": "Live reproduction of the training data's FSR masks (clean_v1 QC blanks that clean_v2 kept, plus a dead-channel rule standing in for clean_v2's whole-trial masks). A channel is masked for a window if any of its samples in the window is invalid, or if the dead-channel rule fires for the window. Rules use samples up to lookaheadSamples before and after the window, within one gap-free run (a new streaming session or lost packets start a new run). A window with more than maxMaskedFsrPerFoot masked FSR on either foot gets no model result.",
+    "ceilingAdc": {
+      "L": [
+        3900,
+        3900,
+        3900,
+        3900,
+        3900,
+        3900
+      ],
+      "R": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        3895
+      ]
+    },
+    "ceilingRestored": [
+      5
+    ],
+    "extremeKpa": 1000.0,
+    "extremeChannels": {
+      "L": [
+        0,
+        1,
+        3
+      ],
+      "R": []
+    },
+    "nearFaultSamples": 17,
+    "excursionKpa": 250.0,
+    "excursionRatio": 5.0,
+    "excursionNeighbours": 2,
+    "excursionMaxSamples": 2,
+    "deadChannelAdc": 0,
+    "loadThreshold": "steps.contactKpa",
+    "lookaheadSamples": 17,
+    "maxMaskedFsrPerFoot": 3,
+    "notes": {
+      "ceiling": "QC 'adc_at_or_near_observed_ceiling': left ADC >= 3900, right heel ADC >= 3895. clean_v2 restored the fsr5 (heel) cells as data, so a ceiling fsr5 cell is valid, but it is never part of an excursion.",
+      "saturatedKpa": "QC 'extreme_kpa_with_saturation_flag': kPa >= extremeKpa on extremeChannels with the packet's saturated flag.",
+      "nearFault": "QC 'extreme_kpa_near_confirmed_fault_in_same_channel': kPa >= extremeKpa within nearFaultSamples of a ceiling or saturatedKpa sample of the same channel, same run.",
+      "excursion": "QC 'isolated_pressure_excursion_with_saturation_flag': 1-excursionMaxSamples samples, the saturated flag on at least one, each >= excursionKpa above and >= excursionRatio x the highest of the excursionNeighbours samples on each side (same run). A spike sample already invalid under another rule still counts. The QC README says 'about 4x'; 5.0 is the value that reproduces the QC'd data exactly (report 051).",
+      "deadChannel": "Not in the QC: clean_v2 masked three channels over whole trials from ranges the user approved after looking at whole trials, which cannot be reproduced live. Live: a channel whose ADC is deadChannelAdc in every row of the window while the median over the window of the foot's summed valid kPa is above loadThreshold. Agreement with clean_v2 is measured and reported (report 051), not tuned.",
+      "loaded": "The model runs on a window only while each foot's median summed valid kPa over the window is above loadThreshold (S13 run trigger; training had no walking gate)."
+    }
+  }
+}

@@ -371,3 +371,13 @@ trial 00 is refused as a baseline for a v1.7 insole (`wrongInsole`). A
 session started on an older app and finished on the new one mixes
 schemas; the loader reads each trial by its own schema. Clear test data
 before the study starts, so study sessions are schema 3 only.
+
+## Protocol deviations
+
+Changes to the procedure or the app after the study started. The IRB's
+own deviation log is kept by the researcher, outside the repo.
+
+- **2026-12-10:** all study data (participants 1–20) was collected with
+  app 1.0.0+10. App 1.0.1+11 (S13, report 051) is for app deployment
+  only (baseline rule, FSR validity masks, model trigger) and was not
+  used to collect study data. Its recording is unchanged from +10.

@@ -7,41 +7,49 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../ble/ble_protocol.dart';
 import '../ble/packets.dart';
 import '../storage/baseline_repository.dart';
+import '../device/model_channels.dart';
+import 'gait_timing.dart';
 import 'model_spec.dart';
 
-/// Model A preprocessing "ทางเอ" (DATA-CONTRACT v1.6 §7.1,
-/// `shared/model_preprocess.json`; decided 2026-10-25, details 2026-11-01),
-/// the same two steps as training (`tools/model/preprocess.py`):
+/// Model A preprocessing "ทางเอ" (DATA-CONTRACT §7.1,
+/// `shared/model_preprocess_v2.json`, S13), the same two steps as
+/// training (`tools/model/preprocess.py`):
 ///
 /// 1. **Personal baseline:** per foot and channel, the median of that
-///    foot's samples over the 30 s quiet-standing recording
-///    ([footBaseline]), subtracted from every one of the 24 channels.
+///    foot's kept samples over the 30 s quiet-standing recording
+///    ([FootBaselineWindow], the training fallback rule), subtracted from
+///    every one of the 24 channels.
 /// 2. **Min-Max:** `((x − baseline) − min) / (max − min)` with the
 ///    training subjects' min/max from `normalization.json`, no clipping
 ///    ([normalizeWindow]).
 ///
 /// Float64 in that order, then float32: the same bits as Python
 /// (`shared/test_vectors/model_preprocess/`, checked by a test).
+/// Version 2 changes only which samples the baseline takes;
+/// `shared/model_preprocess.json` (version 1) stays as the frozen ML-2 v2
+/// config hashed it.
 class PreprocessSpec {
   const PreprocessSpec({
     required this.version,
     required this.baselineSeconds,
-    required this.baselineToleranceSamples,
+    required this.baselineMinRows,
   });
 
-  /// Parses `model_preprocess.json`; refuses any method value other than
-  /// the decided ones (median, all channels, Min-Max, no clipping) rather
-  /// than compute something else than training did. `baselineSeconds` is
-  /// read, like a threshold (rule 12), and must be positive.
+  /// Parses `model_preprocess_v2.json`; refuses any method value other
+  /// than the decided ones (median, all channels, Min-Max, no clipping,
+  /// the training fallback rule) rather than compute something else than
+  /// training did. `baselineSeconds` and `baselineMinRows` are read, like
+  /// thresholds (rule 12).
   factory PreprocessSpec.parse(String json) {
     final m = jsonDecode(json) as Map<String, dynamic>;
     const decided = {
-      'version': 1,
+      'version': preprocessSpecVersion,
       'baselineStatistic': 'median',
       'baselineChannels': 'all',
       'scale': 'minmax',
       'clip': false,
       'normalizationMethod': Normalization.method,
+      'baselineRule': 'training-fallback',
     };
     for (final MapEntry(:key, :value) in decided.entries) {
       if (m[key] != value) {
@@ -57,26 +65,26 @@ class PreprocessSpec {
         'whole number',
       );
     }
-    final tolerance = m['baselineToleranceSamples'];
-    if (tolerance is! int ||
-        tolerance < 0 ||
-        tolerance >=
+    final minRows = m['baselineMinRows'];
+    if (minRows is! int ||
+        minRows <= 0 ||
+        minRows >
             seconds *
                 Duration.millisecondsPerSecond ~/
                 SensorLayout.sampleSpacingMs) {
       throw FormatException(
-        'model_preprocess.json baselineToleranceSamples is $tolerance, not a '
-        'whole number from 0 to below the window',
+        'model_preprocess.json baselineMinRows is $minRows, not a whole '
+        'number from 1 to the recording\'s samples',
       );
     }
     return PreprocessSpec(
       version: (m['version'] as num).toInt(),
       baselineSeconds: seconds,
-      baselineToleranceSamples: tolerance,
+      baselineMinRows: minRows,
     );
   }
 
-  static const assetPath = 'assets/config/model_preprocess.json';
+  static const assetPath = 'assets/config/model_preprocess_v2.json';
 
   /// Loads the bundled copy. Call before `runApp`.
   static Future<PreprocessSpec> load([AssetBundle? bundle]) async =>
@@ -89,11 +97,9 @@ class PreprocessSpec {
 
   Duration get baselineDuration => Duration(seconds: baselineSeconds);
 
-  /// How many samples short of the window a capture trial 00 may end and
-  /// still give a baseline from the rows it has (user decision 2026-11-02:
-  /// a board clock a little slow against the phone puts 1499 samples in a
-  /// 30 s trial). The live recording always fills the window.
-  final int baselineToleranceSamples;
+  /// The fewest kept samples per foot that give a baseline (training's
+  /// minimum); fewer is `tooFewRows`.
+  final int baselineMinRows;
 }
 
 /// Loaded once in `runSmartInsole` and injected with an override, like
@@ -111,19 +117,15 @@ double medianOf(List<double> values) {
   return s.length.isOdd ? s[mid] : (s[mid - 1] + s[mid]) * 0.5;
 }
 
-/// One foot's baseline: the per-channel median of its rows (each the
-/// foot's 12 model channels, `footModelChannels`).
-List<double> footBaseline(List<List<double>> rows) {
-  if (rows.isEmpty) throw ArgumentError('no rows for a baseline');
-  return [
-    for (var c = 0; c < rows.first.length; c++)
-      medianOf([for (final r in rows) r[c]]),
-  ];
-}
+/// One foot's baseline values: per channel, the median, or null when
+/// the channel had no valid value (its FSR invalid in every kept sample,
+/// or an IMU that reads all zeros). A null FSR channel is masked in every
+/// window, as training's empty baseline was.
+typedef FootBaselineValues = List<double?>;
 
 /// The two feet's baselines as the 24 model channels (§7.1: the left
 /// foot's 12, then the right's).
-List<double> modelBaseline(List<double> left, List<double> right) => [
+List<double?> modelBaseline(List<double?> left, List<double?> right) => [
   ...left,
   ...right,
 ];
@@ -133,12 +135,12 @@ List<double> modelBaseline(List<double> left, List<double> right) => [
 /// null when either insole is unknown or has none: then Model A is not
 /// used (S9). A baseline belongs to its insole, so a swapped insole needs
 /// a new recording.
-List<double>? modelBaselineOf(
+List<double?>? modelBaselineOf(
   List<FootBaseline> stored, {
   required String? leftId,
   required String? rightId,
 }) {
-  List<double>? of(FootSide side, String? id) {
+  List<double?>? of(FootSide side, String? id) {
     if (id == null) return null;
     for (final b in stored) {
       if (b.side == side && b.insoleId == id) return b.values;
@@ -152,12 +154,18 @@ List<double>? modelBaselineOf(
 }
 
 /// [rows] (raw 24-channel rows) preprocessed into the model's float32
-/// input, row-major `[1, rows, channels]`: the [baseline] subtracted, then
-/// Min-Max with [norm]. No clipping.
+/// input, row-major `[1, rows, 24 + masks]` (`model_input_v4.json`): each
+/// row's 24 channels with the [baseline] subtracted, then Min-Max with
+/// [norm], then the 12 FSR validity masks of [valid] (1 valid, 0 masked;
+/// the left foot's 6, then the right's). A masked FSR channel, and any
+/// channel whose baseline is null, is written as 0: the model's wrapper
+/// replaces a masked FSR with its neutral value and never reads the IMU
+/// (S13, proven by `tools/model/export_ml2_masked.py`). No clipping.
 Float32List normalizeWindow(
   List<List<double>> rows,
-  List<double> baseline,
+  List<double?> baseline,
   Normalization norm,
+  List<bool> valid,
 ) {
   final channels = norm.min.length;
   if (baseline.length != channels) {
@@ -165,16 +173,35 @@ Float32List normalizeWindow(
       'baseline has ${baseline.length} channels, not $channels',
     );
   }
-  final out = Float32List(rows.length * channels);
+  if (valid.length != modelMaskCount) {
+    throw ArgumentError('${valid.length} masks, not $modelMaskCount');
+  }
+  final width = channels + valid.length;
+  final use = [
+    for (var c = 0; c < channels; c++)
+      baseline[c] != null && (_fsrIndex(c) == null || valid[_fsrIndex(c)!]),
+  ];
+  final out = Float32List(rows.length * width);
   for (var t = 0; t < rows.length; t++) {
     final row = rows[t];
     if (row.length != channels) {
       throw ArgumentError('row $t has ${row.length} channels, not $channels');
     }
     for (var c = 0; c < channels; c++) {
-      out[t * channels + c] =
-          ((row[c] - baseline[c]) - norm.min[c]) / (norm.max[c] - norm.min[c]);
+      if (!use[c]) continue;
+      out[t * width + c] =
+          ((row[c] - baseline[c]!) - norm.min[c]) / (norm.max[c] - norm.min[c]);
+    }
+    for (var k = 0; k < valid.length; k++) {
+      out[t * width + channels + k] = valid[k] ? 1 : 0;
     }
   }
   return out;
+}
+
+/// The mask index (0–11) of model channel [c], or null for an IMU channel.
+int? _fsrIndex(int c) {
+  final foot = c ~/ modelChannelsPerFoot;
+  final k = c % modelChannelsPerFoot;
+  return k < modelFsrCount ? foot * modelFsrCount + k : null;
 }

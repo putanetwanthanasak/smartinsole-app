@@ -21,6 +21,10 @@ const modelFsrCount = SensorLayout.fsrCount;
 const modelChannelsPerFoot = modelFsrCount + 6;
 const modelChannelCount = 2 * modelChannelsPerFoot;
 
+/// The 12 FSR validity masks after the 24 channels (S13,
+/// `model_input_v4.json` `validityChannels`).
+const modelMaskCount = 2 * modelFsrCount;
+
 /// Column names, also the S4C CSV header for these values.
 final List<String> modelChannelNames = List.unmodifiable([
   for (final side in const ['L', 'R']) ...[

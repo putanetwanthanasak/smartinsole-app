@@ -120,7 +120,7 @@ void main() {
   // saved.
   for (final (preset, seconds, name) in [
     (MockPreset.standing, 10, 'baseline_recording_100'),
-    (MockPreset.safe, 5, 'baseline_failed_100'),
+    (MockPreset.safe, 32, 'baseline_failed_100'),
     (MockPreset.standing, 32, 'baseline_saved_100'),
   ]) {
     testWidgets(name, (tester) async {

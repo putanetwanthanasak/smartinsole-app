@@ -1,0 +1,12 @@
+{
+  "version": 2,
+  "about": "Model A preprocessing for app 1.0.1+ (S13, user decision 2026-12-10). The same two steps as version 1 (shared/model_preprocess.json, which the frozen ML-2 v2 config hashes and which stays as it is): a per-foot, per-channel median baseline subtracted from every model channel, then Min-Max with the shipped normalization.json, float64 then float32, no clipping. What changes is which samples the baseline takes: version 1's all-or-nothing window (the first baselineSeconds x 50 samples that pass, ending at the first failing sample) refused every study session (no right IMU reads as 'moved'; one low-load sample ends the left foot), so version 2 uses the rule ML-2 trained with (tools/model/baseline_v2.py fallback_foot): over the whole recording (the Researcher's baselineSeconds live recording, or capture trial 00), drop samples that are marked invalid or calibrating; on a foot whose IMU works (any non-zero accel), drop samples whose 6 IMU axes are all zero and samples where the walking gate is on; drop samples whose summed valid FSR kPa is at or below steps.contactKpa. FSR values that the validity rules of shared/model_input_v4.json mark invalid are left out of the sum and of that channel's median. The baseline is accepted with at least baselineMinRows samples kept (the G1 minimum), else 'tooFewRows'. Lost packets and reconnects no longer end it (training did not apply them). Mirrored by tools/model/app_s13.py foot_baseline, matched on shared/test_vectors/fsr_validity/.",
+  "baselineSeconds": 30,
+  "baselineStatistic": "median",
+  "baselineChannels": "all",
+  "scale": "minmax",
+  "clip": false,
+  "normalizationMethod": "baseline-minmax",
+  "baselineRule": "training-fallback",
+  "baselineMinRows": 500
+}

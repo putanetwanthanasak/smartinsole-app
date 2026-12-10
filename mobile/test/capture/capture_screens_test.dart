@@ -589,7 +589,7 @@ void main() {
       await settle(tester);
       expect(
         find.text(
-          'Baseline (30 s standing): OK · left 1500 · right 1500 samples',
+          'Baseline (30 s standing): OK · left 1504 · right 1504 samples',
         ),
         findsOneWidget,
       );
@@ -602,8 +602,9 @@ void main() {
       await settle(tester);
       expect(
         find.text(
-          'Baseline failed (left: shorter than 30 s; right: the volunteer '
-          'moved). Redo trial 00 now, while the volunteer is here',
+          'Baseline failed (left: fewer than 500 samples standing on it; '
+          'right: fewer than 500 samples standing on it). Redo trial 00 '
+          'now, while the volunteer is here',
         ),
         findsOneWidget,
       );

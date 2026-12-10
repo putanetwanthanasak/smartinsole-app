@@ -9,6 +9,7 @@ import 'package:smartinsole/config/thresholds.dart';
 import 'package:smartinsole/footcheck/foot_check_flow.dart';
 import 'package:smartinsole/footcheck/footcheck_providers.dart';
 import 'package:smartinsole/footcheck/photo_processor.dart';
+import 'package:smartinsole/gait/fsr_validity.dart';
 import 'package:smartinsole/gait/gait_providers.dart';
 import 'package:smartinsole/gait/model_spec.dart';
 import 'package:smartinsole/gait/preprocess.dart';
@@ -37,15 +38,21 @@ final testThresholds = Thresholds.parse(
 );
 
 /// The app's bundled preprocessing spec (identical to
-/// shared/model_preprocess.json, checked by test/gait/preprocess_test.dart).
+/// shared/model_preprocess_v2.json, checked by test/gait/preprocess_test.dart).
 final testPreprocess = PreprocessSpec.parse(
   File(PreprocessSpec.assetPath).readAsStringSync(),
 );
 
 /// The app's bundled Model A input spec (identical to
-/// shared/model_input.json, checked by test/gait/model_spec_test.dart).
+/// shared/model_input_v4.json, checked by test/gait/model_slot_test.dart).
 final testModelInput = ModelInputSpec.parse(
   File(ModelInputSpec.assetPath).readAsStringSync(),
+);
+
+/// The validity rules of [testModelInput] with [testThresholds] (S13).
+final testValidity = ValiditySpec.parse(
+  testModelInput.validity!,
+  contactKpa: testThresholds.stepContactKpa,
 );
 
 /// A wall clock that starts at [start] and moves with the tester's fake

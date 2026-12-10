@@ -2,6 +2,7 @@ import '../../../config/thresholds.dart';
 import '../../../gait/gait_class.dart';
 import '../../../gait/model_spec.dart';
 import '../../../rules/gait_note.dart' show gaitClassTh;
+import '../../../text/thai_break.dart';
 import '../../clock.dart';
 import '../../widgets/details_expander.dart';
 import '../home/home_copy.dart' show needBothFeet;
@@ -50,6 +51,13 @@ const noResultTitle = 'ยังไม่มีผลตอนนี้';
 const noResultLine = 'ระบบจะประเมินท่าเดินเมื่อคุณเดินต่อเนื่องสักครู่';
 
 /// S8A draft: the estimate card while a foot is missing (rule 4).
+/// S13: the model would have run, but a foot has more invalid sensors
+/// than training allowed (DESIGN-SPEC §8.3 copy row, S13 draft).
+const notEnoughSensorsTitle = 'เซนเซอร์ใช้งานได้ไม่พอ';
+final notEnoughSensorsLine =
+    'บางจุดของแผ่นรองเท้า${keepTogether('อ่านค่าไม่ได้')} '
+    'จึงยังไม่ประเมิน${keepTogether('ท่าเดิน')} · Not enough sensors';
+
 const noDataTitle = 'ยังไม่มีข้อมูล';
 const noDataLine = 'ต้องเชื่อมต่อแผ่นรองเท้าทั้งสองข้างก่อน';
 

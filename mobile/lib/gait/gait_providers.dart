@@ -11,6 +11,7 @@ import '../storage/baseline_repository.dart';
 import '../storage/storage_providers.dart';
 import '../ui/clock.dart';
 import 'demo_model_runner.dart';
+import 'fsr_validity.dart';
 import 'gait_estimator.dart';
 import 'model_classifier.dart';
 import 'model_spec.dart';
@@ -89,6 +90,15 @@ final modelCheckProvider = FutureProvider<ModelCheck?>((ref) async {
 /// 8 FSR) is left out: it counts as none, so Model A is not used and
 /// Researcher asks for a new recording, which replaces it (same foot and
 /// insole). Its row is never deleted (S11).
+/// The FSR validity rules (S13, `model_input_v4.json` "validity") with
+/// this app's `steps.contactKpa`.
+final validitySpecProvider = Provider<ValiditySpec>(
+  (ref) => ValiditySpec.parse(
+    ref.watch(modelInputSpecProvider).validity!,
+    contactKpa: ref.watch(thresholdsProvider).stepContactKpa,
+  ),
+);
+
 final storedBaselinesProvider = StreamProvider<List<FootBaseline>>(
   (ref) =>
       ref.watch(baselineRepositoryProvider).watchAll().map(currentBaselines),
@@ -108,6 +118,7 @@ final gaitEstimatorProvider = Provider<GaitEstimator>((ref) {
     engine: ref.watch(alertEngineProvider),
     thresholds: ref.watch(thresholdsProvider),
     spec: ref.watch(modelInputSpecProvider),
+    validity: ref.watch(validitySpecProvider),
   )..start();
   ref.listen(
     modelSlotProvider,

@@ -1,7 +1,7 @@
 {
-  "version": 3,
+  "version": 4,
   "method": "baseline-minmax",
-  "about": "DUMMY (S8A; 24 channels since S11, 28 in S8D-S10; baseline + Min-Max since S9): min/max over shared/capture_fixture/schema3 rows after its calibration baseline, not a training set. Made by tools/model/make_dummy_model.py.",
+  "about": "DUMMY (S8A; 24 channels since S11, 28 in S8D-S10; baseline + Min-Max since S9; input v4 with 12 masks since S13): min/max over shared/capture_fixture/schema3 rows after its calibration baseline, not a training set. Made by tools/model/make_dummy_model.py.",
   "channels": [
     "L_fsr0_kpa",
     "L_fsr1_kpa",

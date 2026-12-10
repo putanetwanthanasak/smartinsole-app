@@ -35,3 +35,6 @@ board-checks/
 # checked (user decision 2026-11-09); the app builds with them locally.
 mobile/assets/models/*.tflite
 mobile/assets/models/normalization.json
+# S13: the masked export's on-device check (outputs of the study-trained
+# model on the TEST- fixture): local only, like the model.
+mobile/assets/models/check.json
