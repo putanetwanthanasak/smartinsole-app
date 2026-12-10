@@ -2222,8 +2222,17 @@ digest checks). For v2 (report 050 §4):
    before looking at any results; then `baseline_v2.py`.
 4. Write a data manifest (clean_v2, baselines, index) and run
    `final_ml2.py check --data …`, then `final_ml2.py final --data …`
-   from a commit whose hashed files equal the freeze (this branch; a
-   later main changes `load_capture.py`, and `load_config` refuses).
+   from the tag **`ml2-v2-frozen`** (commit d06fccb):
+   `git worktree add ../smartinsole-ml2-final ml2-v2-frozen`, and run
+   both commands from there. A later main changes `load_capture.py`
+   (S12, PR #44), which the freeze hashes, so `load_config` refuses
+   there. Do not move or re-create the tag.
+
+App work after the freeze (S13 app fix, user 2026-12-10): branch from
+main after PR #45, so the collection app keeps the S12 battery check.
+It must not change any file the frozen v2 config hashes
+(`train_ml2.FROZEN_FILES`). After it, confirm that
+`final_ml2.py check` still passes in a worktree at the tag.
 
 `final` refuses unless the pinned final config and lock match, the
 tree is clean, and the ten development participants' inputs are
