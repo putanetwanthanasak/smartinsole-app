@@ -950,7 +950,6 @@ collection, retire it as FLUTTER-PLAN says. The phone CSV format differs
 from the web app's (long format, unix time per sample, `seq`, raw ADC,
 gaps), so `tools/capture/load_capture.py` does not read web-app exports.
 
-
 ## 36. The study build needs a connect path that isn't the debug screen **(found in S4C)** — RESOLVED (S8B)
 
 Resolved in S8B: the Connection screen (Home's foot tiles, the No-data
@@ -1846,7 +1845,6 @@ its side byte (rule 8), the event log line read "disconnected by user".
 That is misleading in a diagnostic log. Log the refusal reason
 ("wrong side") instead. Log text only; behaviour is correct.
 
-
 ## 78. The real right board runs a self-test sketch, no BLE **(found in SR-1, report 042)** — OPEN: FW-1
 
 The hardware team's right board, on its own ESP32 USB-Serial/JTAG port,
@@ -2086,7 +2084,6 @@ never touches settings (binding, sound, name…). The greeting name stays
 "อาสาสมัคร" for every participant, never a real name (IRB: codes only;
 STUDY-CAPTURE step 0).
 
-
 ## 91. A reconnect scan that runs longer than 30 min never finds a board that comes on later **(found at the S10b Note 10 checkpoint, report 046 §6, 2026-12-05)** — RESOLVED in S10b, build 1.0.0+9 (report 046); the on-phone long-wait check moves to SR checklist item 18
 
 The app was started at 02:51 with both boards off. Its reconnect scan
@@ -2112,7 +2109,6 @@ test with a board switched on 4 h later fails without the refresh
 (`LinkSearching`) and passes with it. On the Note 10 the long-wait check
 was stopped by the user after 16 min (2026-12-05), before it could show
 the 30-min case: SR checklist item 18.
-
 
 ## 92. Model A study run, when the study data exists **(found in ML-1, report 047)** — PARTLY DONE: interim N=10 run in ML-2 (report 049); the final-N re-run is BACKLOG 99
 
@@ -2145,6 +2141,21 @@ on-device check), and laptop TFLite inference takes 0.09 ms, but the
 §7.5 phone figure (≤ 100 ms) and the drop-in itself need a separate
 post-study build with the files in `mobile/assets/models/`. Whether to
 make one is the user's decision.
+
+## 95. Boards without battery measurement (255) refuse every `SI-` capture **(user, 2026-12-09; the hardware team's insoles, firmware `insole_ble_v17`)** — RESOLVED in S12, build 1.0.0+10 (report 048)
+
+The +9 pre-check refused an `SI-` start on any foot reporting
+`battery_pct` 255, and the hardware team's insoles always report 255 /
+0 mV. S12 adds a per-session, per-foot researcher confirmation ("I
+charged this insole's battery fully or measured it at ≥ 3.9 V just
+now.") that lets the `SI-` start; the tick is saved in `session.json`
+and every sidecar, `load_capture.py check` prints it as INFO, and
+STUDY-CAPTURE keeps a battery log outside the app that each tick must
+match. User decisions (2026-12-09): a foot's tick also clears when that
+foot stops streaming, and a tick belongs to one subject code (1a); the
+goldens plus the Note 10 checkpoint stand in for emulator screenshots of
+the 255 state, since no mock preset reports 255 (2a).
+(Numbered 95 because 92–94 are taken on the unmerged ML-1 branch.)
 
 ## 96. The walking gate rejects most windows of real walking **(found in ML-2, report 049)** — RESOLVED for ML-2 (user 2026-12-10, report 050); the app's detector is still open
 

@@ -501,10 +501,31 @@ def check_baseline(session: Session) -> list[tuple[str, str, str]]:
     return [("trial 0 calibration", level, "no baseline: " + "; ".join(reasons))]
 
 
+def manual_battery_checks(session: Session) -> list[str]:
+    """Feet ("L", "R") with the researcher's manual battery check (S12):
+    a board reporting battery_pct 255 whose battery was charged full or
+    measured >= 3.9 V by hand. From session.json, or any trial sidecar;
+    sessions written before S12 have neither field (no check)."""
+    found = set()
+    for side, foot in (session.meta.get("batteryManualCheck") or {}).items():
+        if foot and foot.get("batteryManualCheck") is True:
+            found.add(side)
+    for t in session.trials:
+        for side, foot in (t.sidecar.get("feet") or {}).items():
+            if foot.get("batteryManualCheck") is True:
+                found.add(side)
+    return [s for s in SIDES if s in found]
+
+
 def check_session(session: Session) -> list[tuple[str, str, str]]:
     """(trial, level, message)."""
     out = []
     meta = session.meta
+    # Information only, never a FAIL: the researcher's battery log holds
+    # the matching line (STUDY-CAPTURE).
+    manual = manual_battery_checks(session)
+    if manual:
+        out.append(("session", "INFO", f"battery checked manually ({'/'.join(manual)})"))
     for t in session.trials:
         for level, msg in check_trial(t, meta):
             out.append((t.name, level, msg))
@@ -625,6 +646,28 @@ def selftest() -> bool:
     expect("temp_forefoot_c" in s1.trials[0].columns
            and "fsr6_kpa" not in s1.trials[0].columns,
            "schema 1: 6 FSR, forefoot/heel temperature columns")
+
+    # S12: the manual battery check is INFO, never a FAIL.
+    print("selftest: shared/capture_fixture/schema3_manual_battery (255, manual check)")
+    mb_dir = next(p for p in (FIXTURES / "schema3_manual_battery").iterdir() if p.is_dir())
+    expect(verify_manifest(mb_dir) == [], "manifest checksums match")
+    mb = load_session(mb_dir)
+    feet = mb.trials[0].sidecar["feet"]
+    expect(feet["L"]["batteryStartPct"] == 255 and feet["L"]["batteryManualCheck"] is True
+           and isinstance(feet["L"]["batteryManualCheckUnixMs"], int)
+           and feet["R"]["batteryManualCheck"] is False
+           and feet["R"]["batteryManualCheckUnixMs"] is None,
+           "sidecar: left 255 with the manual check and its time, right none")
+    report = check_session(mb)
+    expect(("session", "INFO", "battery checked manually (L)") in report,
+           "check prints INFO battery checked manually (L)")
+    expect(not any("battery" in m for _, level, m in report if level == "FAIL"),
+           "the manual battery check is never a FAIL")
+    expect(manual_battery_checks(s3) == [] and manual_battery_checks(s1) == [],
+           "no manual check in schema3 (all false) or schema1 (no field)")
+    both = Session(mb.path, {**mb.meta, "batteryManualCheck": {
+        "L": {"batteryManualCheck": True}, "R": {"batteryManualCheck": True}}}, [], None, None)
+    expect(manual_battery_checks(both) == ["L", "R"], "both feet: (L/R)")
 
     temp = next(a for a in s3.alerts if a["code"] == "TEMP_DELTA")
     expect(temp["zone"] == "heel" and temp["site"] == ""

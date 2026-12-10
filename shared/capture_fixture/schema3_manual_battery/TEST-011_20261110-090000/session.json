@@ -1,0 +1,142 @@
+{
+  "schema": 3,
+  "kind": "session",
+  "sessionId": "TEST-011_20261110-090000",
+  "createdUnixMs": 1794276000007,
+  "subject": {
+    "code": "TEST-011",
+    "sex": "female",
+    "ageRange": "26-30",
+    "footLengthCm": {
+      "L": 26.5,
+      "R": 26.0
+    }
+  },
+  "rehearsal": true,
+  "roomTempC": 25.5,
+  "batteryManualCheck": {
+    "L": {
+      "batteryManualCheck": true,
+      "batteryManualCheckUnixMs": 1794275880000
+    },
+    "R": {
+      "batteryManualCheck": false,
+      "batteryManualCheckUnixMs": null
+    }
+  },
+  "orderSeed": 7,
+  "order": [
+    "normal",
+    "toe_walking",
+    "rotated_foot",
+    "heel_walking",
+    "antalgic"
+  ],
+  "painSide": "L",
+  "status": "open",
+  "appVersion": "1.0.0+1",
+  "timings": {
+    "calibrationS": 10.0,
+    "trialS": 30.0,
+    "practiceS": 5.0,
+    "endWarningS": 10,
+    "holdToActS": 2,
+    "minBatteryPct": 80
+  },
+  "calibrationSummary": {
+    "attempt": "TEST-011_00_calibration_a1",
+    "restingKpaMean": {
+      "L": [
+        123.875,
+        133.875,
+        143.875,
+        153.875,
+        163.875,
+        173.875
+      ],
+      "R": [
+        523.875,
+        533.875,
+        543.875,
+        553.875,
+        563.875,
+        573.875
+      ]
+    },
+    "startTempC": {
+      "L": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "R": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ]
+    },
+    "startDeltaC": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "trials": [
+    {
+      "trial": 0,
+      "label": "calibration",
+      "attempts": [
+        {
+          "attempt": 1,
+          "baseName": "TEST-011_00_calibration_a1",
+          "rotation": null,
+          "endReason": "stopped_early",
+          "valid": true,
+          "invalidReason": null,
+          "gapCount": 0,
+          "samples": {
+            "L": 80,
+            "R": 80
+          }
+        }
+      ]
+    },
+    {
+      "trial": 1,
+      "label": "normal",
+      "attempts": []
+    },
+    {
+      "trial": 2,
+      "label": "toe_walking",
+      "attempts": []
+    },
+    {
+      "trial": 3,
+      "label": "rotated_foot",
+      "attempts": []
+    },
+    {
+      "trial": 4,
+      "label": "heel_walking",
+      "attempts": []
+    },
+    {
+      "trial": 5,
+      "label": "antalgic",
+      "attempts": []
+    }
+  ],
+  "exports": [
+    "2026-11-10T09:00:02.607"
+  ]
+}

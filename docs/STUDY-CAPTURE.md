@@ -11,10 +11,11 @@ session, stop and reschedule that participant inside the IRB window
 Built in S4C (`docs/reports/027-flutter-capture.md`). Code:
 `mobile/lib/capture/`. Tools: `tools/capture/`.
 
-**Study build: 1.0.0+9, frozen** (user, final decision 2026-12-05; report
-046). Check Settings › เกี่ยวกับแอป reads "1.0.0+9" before each
-participant. SHA-256 of the installed APK: `07edaed3218345d752c07ecf2a7b190cc834148dfb6640d3c98baf2168b99bad`
-(commit 0e68400). There will be no other build: the alert and advice text
+**Study build: 1.0.0+10, frozen** (1.0.0+9 was frozen on 2026-12-05,
+report 046; the user reopened it once for S12, the battery manual check,
+report 048). Check Settings › เกี่ยวกับแอป reads "1.0.0+10" before each
+participant. SHA-256 of the installed APK: see report 048. There will be
+no other build: the alert and advice text
 is the draft text, and the thresholds are as shipped. Each insole is
 accepted for the study against DATA-CONTRACT v1.7 Appendix C
 "Acceptance" before its first participant.
@@ -50,6 +51,28 @@ accepted for the study against DATA-CONTRACT v1.7 Appendix C
    (about 1 min). The previous participant's session is exported and its
    laptop copy passed `load_capture.py check` (see "Export"); do not start
    a new participant before that.
+   **Insole batteries and the battery log (every participant; S12):**
+   charge **both insoles fully** before each participant, or measure
+   each battery at **≥ 3.9 V** with a multimeter just before the
+   session. The hardware team's insoles (firmware `insole_ble_v17`) do
+   not measure their battery: they report `battery_pct` 255 / 0 mV, the
+   app shows "battery not measured (USB/255)", and an `SI-` capture
+   starts only after you tick, for each such foot, **"I charged this
+   insole's battery fully or measured it at ≥ 3.9 V just now."** in the
+   pre-check (step 4). Write one line per participant in the **battery
+   log**, kept with the study records (paper or the study spreadsheet,
+   never in the app or this repo):
+
+   | Subject code | Time | Method | Left V | Right V | Checked by |
+   |---|---|---|---|---|---|
+   | SI-001 | 2026-12-10 09:05 | charged full / multimeter | 4.05 | 4.02 | (initials) |
+
+   Method is "charged full" or "multimeter"; the voltages only when
+   measured. **Every ticked confirmation in the app must match a log
+   line** (same code, a time just before the session's start), and
+   `load_capture.py check` prints "battery checked manually (L/R)" for
+   each such session so the two can be compared. The tick is never
+   remembered: each new session asks again.
    **Battery (once, on the study Note 10; S10b, BACKLOG 83):** Settings ›
    Apps › SmartInsole › Battery › **Unrestricted**. Otherwise Android's
    adaptive battery and deep doze can hold the daily foot-check reminder
@@ -63,7 +86,9 @@ accepted for the study against DATA-CONTRACT v1.7 Appendix C
 1. Phone charged. Sound on, media volume up: the cues play on the media
    stream, so they still sound in silent mode. Do Not Disturb off.
 2. Both insoles charged to **at least 80 %**. The pre-check blocks
-   anything lower.
+   anything lower, with no way around it. An insole that reports no
+   battery level (255, "USB") is charged fully or measured ≥ 3.9 V and
+   written in the battery log (step 0) instead.
 3. Connect the left and the right insole: Settings (gear, top right of
    Home) → **เชื่อมต่อแผ่นรองเท้า** → **เชื่อมต่อเท้าซ้าย**, then
    **เชื่อมต่อเท้าขวา**. Each card turns green ("เชื่อมต่อแล้ว"). An
@@ -88,11 +113,24 @@ accepted for the study against DATA-CONTRACT v1.7 Appendix C
    "(กำลังวัด)" for the first 10 s). Then **เริ่มเก็บข้อมูลวิจัย** opens
    Research capture, unchanged. Under **1 · Pre-check**, both feet must
    be green: streaming, battery ≥ 80 %, firmware and calibration read.
-   For an `SI-` code the pre-check also refuses a board with no battery
-   (USB power, `battery_pct` 255, shown as "USB") and a board whose
-   calibration id ends in `-TEST`; `TEST-` rehearsals accept both
-   (S10b). The readiness card shows "USB" and lets it pass, so the
-   rehearsal can start.
+   For an `SI-` code the pre-check also refuses a board whose
+   calibration id ends in `-TEST` (S10b), and a board that does not
+   measure its battery (`battery_pct` 255; the row reads "battery not
+   measured (USB/255)") until its manual battery check is ticked: a
+   checkbox under that foot, **"I charged this insole's battery fully
+   or measured it at ≥ 3.9 V just now."** Tick it only after the
+   battery-log line is written (step 0). Each foot with 255 needs its
+   own tick; the time of the tick is saved in `session.json` and every
+   sidecar of that session. The ticks clear when any session opens (new
+   or resumed), when you leave the screen, and when that foot's board
+   changes; a foot's tick also clears when that foot stops streaming, and
+   a tick belongs to one subject code (ticked before a code is typed, the
+   first valid code claims it; any other code clears it). They are never
+   carried to the next session. A real battery level below 80 %
+   has no tick: charge the insole. `TEST-` rehearsals accept a 255 board
+   and a `-TEST` board; for them the tick is optional and recorded if
+   ticked (S12). The readiness card shows "USB" for 255 and lets it pass,
+   so the rehearsal can start.
    (**ส่งออกไฟล์** opens the same screen even when a check fails, for
    exports, resume and the test-data clear.)
 5. **Record the app version and build** in the participant's session log:
@@ -295,6 +333,9 @@ line per check; `PASS` at the end means no FAIL.
   just shown.
 - **INFO**: problems in attempts already marked invalid (e.g. a redone
   one).
+- **INFO battery checked manually (L/R)** (S12): the researcher ticked
+  the manual battery check for those feet (boards reporting 255). Never
+  a FAIL; compare it with the session's battery-log line.
 - **Trial 00 baseline** (S9-2, BACKLOG 74): OK names the calibration
   attempt training will use and its samples per foot; "no baseline" lists
   each valid attempt's failure. FAIL in a study session, INFO in a
@@ -310,9 +351,9 @@ line per check; `PASS` at the end means no FAIL.
 
 | File | Contents |
 |---|---|
-| `session.json` | Code, coded subject data, room temperature, trial order and seed, pain side, timings, calibration summary (resting kPa per channel; starting temperature per site = each foot's first normal-quality reading of that site in the calibration trial, so the two feet's values may come from readings up to 30 s apart; starting ΔT per site = left − right of those, null unless both feet have one), every attempt, exports |
+| `session.json` | Code, coded subject data, room temperature, `batteryManualCheck` per foot (`{"batteryManualCheck": true/false, "batteryManualCheckUnixMs": <tick time or null>}`, S12; absent before +10), trial order and seed, pain side, timings, calibration summary (resting kPa per channel; starting temperature per site = each foot's first normal-quality reading of that site in the calibration trial, so the two feet's values may come from readings up to 30 s apart; starting ΔT per site = left − right of those, null unless both feet have one), every attempt, exports |
 | `<code>_<nn>_<label>_a<k>.csv` | One row per sample per foot: unix time, device time, side, connection session, seq, sample index, missing packets, flags, `valid`, raw ADC ×8, kPa ×8, accel g ×3, gyro °/s ×3, and on the first row after each temperature reading its time, °C ×8 and quality ×8 (`temp0_c..temp7_c`, `temp0_q..temp7_q`; site i = FSR i) |
-| `<code>_<nn>_<label>_a<k>.json` | Sidecar: gait and model index, pain side / rotation, planned and actual duration, end reason, valid / invalid reason, marked segments, gaps, per foot calibration table (its `deviceId` is the board's identity), board BLE `address`, firmware, battery (`batteryStartPct`/`batteryEndPct`, 255 = no battery) and `externalPowerStart`/`externalPowerEnd` (S10b), counts, temperature readings, app version |
+| `<code>_<nn>_<label>_a<k>.json` | Sidecar: gait and model index, pain side / rotation, planned and actual duration, end reason, valid / invalid reason, marked segments, gaps, per foot calibration table (its `deviceId` is the board's identity), board BLE `address`, firmware, battery (`batteryStartPct`/`batteryEndPct`, 255 = no battery) and `externalPowerStart`/`externalPowerEnd` (S10b), `batteryManualCheck` (true/false) and `batteryManualCheckUnixMs` (the tick's time, or null; S12; absent before +10), counts, temperature readings, app version |
 | `alerts.csv` | Export only: the alerts raised while the session screen was open, oldest first (header only if none). `at_ms` (unix ms), `code`, `level` (1–5), `patient_status` (what Home showed), `side`, `zone` (since S8D also a `TEMP_DELTA`'s site), `site` (only alerts stored before S8D: forefoot / heel), `temp_sites` (a `TEMP_DELTA`'s qualifying sites, `zone:deltaC:unixMs;…`), `measured_value`, `threshold`, `gait_class`, `gait_confidence`, `read_at_ms`, `details` (JSON) |
 | `manifest.json` | Size and SHA-256 of every file (from the export) |
 

@@ -464,6 +464,17 @@ void main() {
   });
 
   group('BATTERY_LOW (level 1)', () {
+    // S10b/S12: 255 is a board that doesn't measure its battery, not a
+    // level; it never raises BATTERY_LOW.
+    test('battery_pct 255 (USB/not measured) never fires', () async {
+      final rig = RulesRig()..stream();
+      rig.left.status(battery: 255);
+      rig.right.status(battery: 255);
+      rig.walkBoth(const Duration(seconds: 5), light);
+      expect(codes(rig), isNot(contains(AlertCode.batteryLow)));
+      expect(await rig.stored(), isEmpty);
+    });
+
     test('below lowPct, not at it; the card does not change', () async {
       final rig = RulesRig()..stream();
       rig.left.status(battery: t.batteryLowPct.toInt());
