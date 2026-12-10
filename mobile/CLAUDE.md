@@ -6,9 +6,18 @@ workflow) and `docs/design/DESIGN-SPEC.md`. Wire format and thresholds:
 `docs/DATA-CONTRACT.md` and `docs/BLE-INTERFACE.md` win over everything else.
 Start each session with `/session <ID> [notes]` (`.claude/skills/session/SKILL.md`).
 
-## Frozen at 1.0.0+10 (S12, 2026-12-09)
+## Frozen at 1.0.1+11 (S13, 2026-12-10)
 
-The study runs on release **1.0.0+10** (report 048 has its SHA-256). The
+Release **1.0.1+11** (S13, report 051 has its SHA-256) is for app
+deployment only; all study data (participants 1–20) was collected with
+1.0.0+10. The user reopened the freeze for S13 only, to run the frozen
+ML-2 v2 model correctly (training's baseline rule, per-window FSR
+validity masks, model input `shared/model_input_v4.json`, model trigger).
+Inference only: recording is unchanged. The model files in
+`assets/models/` are the masked re-export of the frozen weights (report
+051), never committed. Before S13:
+
+The study ran on release **1.0.0+10** (report 048 has its SHA-256). The
 user froze the app at 1.0.0+9 on 2026-12-05 (SHA-256
 `07edaed3218345d752c07ecf2a7b190cc834148dfb6640d3c98baf2168b99bad`,
 commit 0e68400, report 046) and reopened it once, for S12 only: a board

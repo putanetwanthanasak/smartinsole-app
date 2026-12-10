@@ -2,13 +2,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:smartinsole/ble/packets.dart';
 import 'package:smartinsole/device/foot_sample.dart';
 import 'package:smartinsole/gait/baseline_recorder.dart';
-import 'package:smartinsole/gait/preprocess.dart';
 
 import '../helpers/pump_app.dart';
 
-/// The researcher's quiet-standing recording (S9): 30 s of sample time per
-/// foot from the 50 Hz path, the per-channel median, and a named reason
-/// for anything that would make it describe something else.
+/// The researcher's quiet-standing recording (S9; rule S13): 30 s of
+/// sample time per foot from the 50 Hz path, then the training fallback
+/// rule over it, and a named reason when it gives no baseline.
 void main() {
   const period = 20.0;
   const perPacket = 8;
@@ -21,6 +20,7 @@ void main() {
   BaselineRecorder make() => BaselineRecorder(
     spec: testPreprocess,
     thresholds: t,
+    validity: testValidity,
     insoleIds: const {FootSide.left: 'L-1', FootSide.right: 'R-1'},
   );
 
@@ -94,47 +94,58 @@ void main() {
     expect(left.values[10], 0.25);
   });
 
-  test('a lost packet fails it, naming the foot', () {
+  test('lost packets and a reconnect no longer fail it', () {
     final r = make();
     feed(r, ms: 2000, missing: (p) => p == 5 ? 1 : 0);
-    expect(r.failure, BaselineFailure.lostPackets);
+    feed(r, fromMs: 2000, ms: duration.toDouble(), session: 2);
+    expect(r.failure, isNull);
+    expect(r.done, isTrue);
+  });
+
+  test('a TARE running all along gives too few rows, naming the foot', () {
+    final r = make();
+    feed(r, ms: duration.toDouble() + 1000, calibrating: true);
+    expect(r.failure, BaselineFailure.tooFewRows);
     expect(r.failedSide, FootSide.left);
-    feed(r, fromMs: 2000, ms: duration.toDouble());
-    expect(r.done, isFalse);
     expect(r.result(0), isNull);
   });
 
-  test('a reconnect (new session) fails it', () {
-    final r = make();
-    feed(r, ms: 2000);
-    feed(r, fromMs: 2000, ms: 2000, session: 2);
-    expect(r.failure, BaselineFailure.reconnected);
-  });
-
-  test('a TARE running fails it', () {
-    final r = make();
-    feed(r, ms: 1000, calibrating: true);
-    expect(r.failure, BaselineFailure.calibrating);
-  });
-
-  test('moving (the walking gate turns on) fails it', () {
+  test('moving all along gives too few rows', () {
     final r = make();
     final shake = t.walkingAccelG * 2;
-    feed(r, ms: 5000, accel: (i) => [0, 0, 1 + (i.isEven ? shake : -shake)]);
-    expect(r.failure, BaselineFailure.moved);
+    feed(
+      r,
+      ms: duration.toDouble() + 1000,
+      accel: (i) => [0, 0, 1 + (i.isEven ? shake : -shake)],
+    );
+    expect(r.failure, BaselineFailure.tooFewRows);
   });
 
-  test('a foot not loaded above steps.contactKpa fails it', () {
+  test('a foot mostly not loaded above steps.contactKpa: too few rows on '
+      'that foot', () {
     final r = make();
     final light = t.stepContactKpa / 6;
     feed(
       r,
-      ms: 1000,
+      ms: duration.toDouble() + 1000,
       kpa: (side, i) =>
           side == FootSide.right && i > 20 ? List.filled(6, light) : standKpa,
     );
-    expect(r.failure, BaselineFailure.notLoaded);
+    expect(r.failure, BaselineFailure.tooFewRows);
     expect(r.failedSide, FootSide.right);
+  });
+
+  test('a short unloaded start is left out, not a failure', () {
+    final r = make();
+    final light = t.stepContactKpa / 6;
+    feed(
+      r,
+      ms: duration.toDouble() + 1000,
+      kpa: (side, i) => i < 100 ? List.filled(6, light) : standKpa,
+    );
+    expect(r.failure, isNull);
+    expect(r.done, isTrue);
+    expect(r.keptRows(FootSide.left), duration ~/ period - 100);
   });
 
   test('only one foot streaming: never done', () {
@@ -148,18 +159,8 @@ void main() {
   test('the first failure is kept', () {
     final r = make()
       ..fail(BaselineFailure.stopped)
-      ..fail(BaselineFailure.moved, FootSide.left);
+      ..fail(BaselineFailure.tooFewRows, FootSide.left);
     expect(r.failure, BaselineFailure.stopped);
     expect(r.failedSide, isNull);
-  });
-
-  test('the median is the training script\'s (preprocess vectors)', () {
-    expect(
-      footBaseline([
-        [1, 5],
-        [3, -1],
-      ]),
-      [2.0, 2.0],
-    );
   });
 }

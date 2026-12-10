@@ -145,7 +145,8 @@ class _SmallCard extends StatelessWidget {
 }
 
 /// "ท่าเดินที่ระบบประเมิน" (§8.3): the estimate chip, then the result
-/// (model or rules), "no result now", or no data; the rule-11 footer.
+/// (model or rules), "not enough sensors" (S13), "no result now", or no
+/// data; the rule-11 footer.
 class _EstimateCard extends StatelessWidget {
   const _EstimateCard({required this.view});
 
@@ -163,6 +164,15 @@ class _EstimateCard extends StatelessWidget {
         line: noDataLine,
         last: view.last,
         connect: true,
+      );
+    } else if (e == null &&
+        view.unavailable == GaitUnavailable.notEnoughSensors) {
+      body = _NoResult(
+        key: const ValueKey('gait-not-enough-sensors'),
+        icon: LucideIcons.circle_pause,
+        title: notEnoughSensorsTitle,
+        line: notEnoughSensorsLine,
+        last: view.last,
       );
     } else if (e == null) {
       body = _NoResult(

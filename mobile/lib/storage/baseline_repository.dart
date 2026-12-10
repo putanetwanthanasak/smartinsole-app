@@ -21,11 +21,12 @@ class FootBaseline {
   final String insoleId;
   final int recordedAtMs;
 
-  /// Samples the median was taken over.
+  /// Samples the median was taken over (S13: the samples the rule kept).
   final int sampleCount;
 
-  /// The foot's model channels in contract §7.1 order (12 since v1.7).
-  final List<double> values;
+  /// The foot's model channels in contract §7.1 order (12 since v1.7);
+  /// null for a channel with no valid value (S13: stored as JSON null).
+  final List<double?> values;
 }
 
 /// The baselines table: the latest per foot and insole.
@@ -69,7 +70,7 @@ class DriftBaselineRepository implements BaselineRepository {
               sampleCount: r.sampleCount,
               values: [
                 for (final v in jsonDecode(r.values) as List)
-                  (v as num).toDouble(),
+                  (v as num?)?.toDouble(),
               ],
             ),
         ],

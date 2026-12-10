@@ -10,24 +10,37 @@ Nothing here sets a level: the gait result is never a risk level (rule 11).
 - `rule_based_classifier.dart` — the provisional rules (§7.5): toe / heel
   share of step PTI, stance-time PAI; every boundary from `gait.*` in
   `thresholds.json`; never `rotated_foot`.
-- `model_spec.dart` — `model_input.json` (window, stride, channel order)
-  and `normalization.json` (validated against it).
-- `model_window.dart` — the 50 Hz path → `pairFeet` → the newest 100
-  consecutive raw rows.
+- `model_spec.dart` — `model_input_v4.json` (S13: window, stride, the 24
+  channels plus 12 validity masks, tensor width 36, the `validity` rule
+  parameters) and `normalization.json` (validated against it; a v3
+  model is refused).
+- `fsr_validity.dart` (S13) — the live FSR validity rules (ceiling,
+  saturated kPa, near a fault, excursion, dead channel, no baseline
+  value), mirrored by `tools/model/app_s13.py` and matched on
+  `shared/test_vectors/fsr_validity/`; `footWindowMask` per foot and
+  window.
+- `model_window.dart` — the 50 Hz path → `pairFeet` → the 100 rows ending
+  `lookaheadSamples` before the newest, with each foot's mask,
+  `touched` (any sample above `contactKpa`) and `tooManyMasked`.
 - `preprocess.dart` (S9) — preprocessing "ทางเอ" (contract §7.1,
-  `shared/model_preprocess.json`): per-foot median baseline, then
-  `((x − baseline) − min) / (max − min)` → `[1,100,24]` `Float32List`, the
-  same float32 bits as `tools/model/preprocess.py`
-  (`shared/test_vectors/model_preprocess/`); `modelBaselineOf` finds the
-  connected insoles' stored baselines.
-- `baseline_window.dart` (S9-2, BACKLOG 74) — `FootBaselineWindow`, the
-  one baseline function: the first `baselineSeconds` × 50 samples per foot
-  that pass, or a named `BaselineFailure` (reconnected, lost packets,
-  TARE, marked invalid, not 6 FSR, moved, not loaded, too short; a trial 00
-  that ends at most `baselineToleranceSamples` short still passes). Capture
-  trial 00 (`capture/trial_baseline.dart`) and the recorder below both use
-  it; `tools/model/preprocess.py foot_baseline_window` is its port,
-  matched on `shared/test_vectors/baseline/`.
+  `shared/model_preprocess_v2.json` since S13): per-foot median baseline,
+  then `((x − baseline) − min) / (max − min)` plus the 12 masks →
+  `[1,100,36]` `Float32List`; a masked channel or one with no baseline
+  value is written as 0 (the model fills it with the training neutral
+  value). Unmasked values are the same float32 bits as
+  `tools/model/preprocess.py` (`shared/test_vectors/model_preprocess/`);
+  `modelBaselineOf` finds the connected insoles' stored baselines.
+- `baseline_window.dart` (S9-2, BACKLOG 74; rule replaced in S13) —
+  `FootBaselineWindow`, the one baseline function, now training's
+  fallback rule (`baseline_v2.fallback_foot`), decided at `end()`: rows
+  dropped when invalid, calibrating, moving (only if the foot's IMU
+  works: any non-zero accel) or with summed valid load ≤ `contactKpa`;
+  per channel the median of valid values (none if there are none);
+  accepted with ≥ `baselineMinRows` kept rows, else `tooFewRows`
+  (also `wrongInsole`, `stopped`). Capture trial 00
+  (`capture/trial_baseline.dart`) and the recorder below both use it;
+  `tools/model/app_s13.py` is its port (`trialCsvs` in
+  `shared/test_vectors/fsr_validity/`).
 - `baseline_recorder.dart` (S9) — the researcher's 30 s quiet-standing
   recording on the 50 Hz path, each sample through `FootBaselineWindow`;
   stored by `storage/baseline_repository.dart`.
@@ -40,10 +53,12 @@ Nothing here sets a level: the gait result is never a risk level (rule 11).
   a long-lived isolate owning the interpreter (not `IsolateInterpreter`,
   which crashed in the S8A spike); checks the tensor shapes.
 - `demo_model_runner.dart` — debug-only `GAIT_MODEL=demo-toe` stand-in.
-- `gait_estimator.dart` — every `model_input.json` stride of sample time:
-  the model when ready, both connected insoles have a baseline (S9;
-  otherwise the rules with `RulesBecause.noBaseline`) and it is confident
-  (≥ `model.minConfidence`), the rules otherwise; current and last result; `modelEstimateFor(side)` for the
+- `gait_estimator.dart` — every stride of sample time: the model when
+  ready, both connected insoles have a baseline (S9; otherwise the rules
+  with `RulesBecause.noBaseline`), a window exists with both feet touched
+  (S13: not gated on walking) and it is confident (≥ `model.minConfidence`);
+  a foot with more than `maxMaskedFsrPerFoot` masked FSR gives
+  `GaitUnavailable.notEnoughSensors`; the rules otherwise (while walking); current and last result; `modelEstimateFor(side)` for the
   alert engine's gait note (fresh model results only).
 - `step_counter.dart` — "ก้าววันนี้", stored in `daily_summary.steps`.
 - `cop.dart`, `pti_asymmetry.dart` — the Gait tab's details.

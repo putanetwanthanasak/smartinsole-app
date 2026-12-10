@@ -56,9 +56,12 @@ void main() {
     final c = await pumpResearcher(tester, preset: MockPreset.safe);
     await open(tester);
     await tester.tap(find.byKey(const ValueKey('baseline-start')));
+    // S13: decided at the end of the 30 s, over all of it.
     await pumpFor(tester, const Duration(seconds: 5));
+    expect(find.byKey(const ValueKey('baseline-failed')), findsNothing);
+    await pumpFor(tester, const Duration(seconds: 27));
     expect(find.byKey(const ValueKey('baseline-failed')), findsOneWidget);
-    expect(find.textContaining('Movement detected'), findsOneWidget);
+    expect(find.textContaining('Too few samples standing'), findsOneWidget);
     final db = c.read(databaseProvider);
     expect(await tester.runAsync(() => db.select(db.baselines).get()), isEmpty);
     expect(find.text('บันทึกใหม่'), findsOneWidget);

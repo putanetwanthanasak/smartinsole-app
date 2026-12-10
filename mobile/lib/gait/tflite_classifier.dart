@@ -39,7 +39,7 @@ class TfliteModelRunner implements ModelRunner {
     final isolate = await Isolate.spawn(_worker, (
       port.sendPort,
       TransferableTypedData.fromList([model]),
-      [1, spec.windowSamples, spec.channels.length],
+      [1, spec.windowSamples, spec.inputWidth],
     ), debugName: 'gait-model');
     final replies = StreamIterator<Object?>(port);
     await replies.moveNext();

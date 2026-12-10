@@ -475,6 +475,26 @@ channels, 8 FSR per foot.)
 - **One baseline function (S9-2, BACKLOG 74, user decisions 2026-11-02):** both baselines come from the same per-foot function, `FootBaselineWindow` (`mobile/lib/gait/baseline_window.dart`) and its port `foot_baseline_window` (`tools/model/preprocess.py`), fed one sample at a time in order. **Window:** the first `baselineSeconds` × 50 samples that pass (1500 at 30 s; a sample count is that much sample time by rule 1, and a capture trial window `[start, start + 30 s)` holds about 1500 samples per foot when nothing is lost, 1499–1501 by the board clock against the phone's); later samples are ignored. **Refused**, in this order, with a named failure: a new streaming session after the first sample (`reconnected`), packets lost after the first sample (`lostPackets`), a TARE running (`calibrating`), a sample inside a segment the researcher marked invalid (`markedInvalid`, trial 00 only), not 6 FSR (`wrongInsole`; v1.6: 8), the walking gate (§8.3.2) on (`moved`), the foot's summed kPa at or below `steps.contactKpa` (`notLoaded`); samples ending before the window is full with every rule passed still give a baseline from the samples kept when they are at most `baselineToleranceSamples` (`model_preprocess.json`, 5 = 0.1 s; user decision 2026-11-02, found by the S9-2 spec review: a board clock a little slow against the phone puts 1499 samples in a clean 30 s trial 00), otherwise `tooShort` (e.g. a rehearsal's 10 s calibration). The live recording always fills the window. `shared/test_vectors/baseline/` (trial-00 CSVs made by `preprocess.py --make-vectors`) is matched exactly by the app through its trial-00 path and its live recorder.
 - **`normalization.json` (version = `model_input.json`'s, 3):** `{"version": 3, "method": "baseline-minmax", "channels": [24 names], "min": [24], "max": [24]}`; min/max over the training subjects' gait trials 01–05 after each subject's baseline is subtracted. A z-score file (`mean` / `std`), another method, a different channel order or a max not above its min is refused. `tools/model/preprocess.py fit <session dirs> --out DIR` writes one per LOSO fold.
 
+**S13 addendum (app 1.0.1+11, 2026-12-10): model input version 4.**
+`shared/model_input_v4.json` keeps the 24 channels above in the same
+order and adds 12 FSR validity masks (`L_fsr0_valid` … `R_fsr5_valid`,
+1 = valid): tensor `[1, 100, 36]`. The deployed model is the frozen ML-2
+v2 core re-exported with a mask-aware wrapper
+(`tools/model/export_ml2_masked.py`, report 051): a masked channel's
+input may be any finite value (the app writes 0) and is replaced by its
+training neutral value; IMU inputs are not read. The app computes the
+masks live with the rules and parameters in the file's `validity` block
+(`mobile/lib/gait/fsr_validity.dart`, mirrored by
+`tools/model/app_s13.py`); a window with more than
+`maxMaskedFsrPerFoot` (3) masked FSR on a foot gets no model result.
+The baseline rule is `shared/model_preprocess_v2.json` (`baselineRule`
+`"training-fallback"`, `baselineMinRows` 500), which replaces the S9-2
+window rule above in the app; trial 00 uses it too, for display. The
+`normalization.json` for this model has `"version": 4` and the same 24
+channels. `shared/model_input.json` (v3) and
+`shared/model_preprocess.json` (v1) are unchanged: the frozen ML-2
+config hashes them. Thesis results come from the tag `ml2-v2-frozen`.
+
 ### 7.2 Model A — Output
 
 | รายการ | ค่า |

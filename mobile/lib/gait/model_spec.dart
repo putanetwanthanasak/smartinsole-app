@@ -3,10 +3,14 @@ import 'dart:convert';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-/// Model A's input (DATA-CONTRACT §7.1), from `shared/model_input.json`.
-/// The app bundles an identical copy (`assets/config/model_input.json`, a
-/// test checks it), so the window, the stride and the channel order the
-/// app feeds the model are the ones the training scripts read.
+/// Model A's input (DATA-CONTRACT §7.1), from `shared/model_input_v4.json`
+/// (S13). The app bundles an identical copy
+/// (`assets/config/model_input_v4.json`, a test checks it), so the window,
+/// the stride, the channel order and the validity rules the app feeds the
+/// model are the ones the training scripts read. Version 4 is version 3's
+/// 24 channels followed by 12 FSR validity masks (`validityChannels`): the
+/// tensor is `[1, windowSamples, inputWidth]`. `shared/model_input.json`
+/// (version 3) stays as the frozen ML-2 v2 config hashed it.
 class ModelInputSpec {
   const ModelInputSpec({
     required this.version,
@@ -14,20 +18,37 @@ class ModelInputSpec {
     required this.sampleRateHz,
     required this.windowSamples,
     required this.strideSamples,
+    this.validityChannels = const [],
+    this.validity,
   });
 
   factory ModelInputSpec.parse(String json) {
     final m = jsonDecode(json) as Map<String, dynamic>;
+    final validity = m['validity'] as Map<String, dynamic>?;
+    final validityChannels = [
+      for (final c in (m['validityChannels'] as List?) ?? const []) c as String,
+    ];
+    final version = (m['version'] as num).toInt();
+    // The app feeds the masks (S13): a file without them (version 3, the
+    // frozen ML-2 v2 contract) is not the app's.
+    if (validity == null || validityChannels.isEmpty) {
+      throw FormatException(
+        'model_input.json version $version has no validityChannels and '
+        'validity (the app needs version 4)',
+      );
+    }
     return ModelInputSpec(
-      version: (m['version'] as num).toInt(),
+      version: version,
       channels: [for (final c in m['channels'] as List) c as String],
       sampleRateHz: (m['sampleRateHz'] as num).toInt(),
       windowSamples: (m['windowSamples'] as num).toInt(),
       strideSamples: (m['strideSamples'] as num).toInt(),
+      validityChannels: validityChannels,
+      validity: validity,
     );
   }
 
-  static const assetPath = 'assets/config/model_input.json';
+  static const assetPath = 'assets/config/model_input_v4.json';
 
   /// Loads the bundled copy. Call before `runApp`.
   static Future<ModelInputSpec> load([AssetBundle? bundle]) async =>
@@ -37,8 +58,20 @@ class ModelInputSpec {
   /// the same one.
   final int version;
 
-  /// The 24 channel names, in model order.
+  /// The 24 channel names, in model order (what `normalization.json`
+  /// lists and what the baseline and Min-Max apply to).
   final List<String> channels;
+
+  /// The 12 FSR validity mask names (1 valid, 0 masked) that follow
+  /// [channels] in the tensor; empty before version 4.
+  final List<String> validityChannels;
+
+  /// The file's "validity" object (the rules that make the masks); parsed
+  /// with the app's thresholds by `ValiditySpec.parse`.
+  final Map<String, dynamic>? validity;
+
+  /// The tensor's last dimension: [channels] then [validityChannels].
+  int get inputWidth => channels.length + validityChannels.length;
   final int sampleRateHz;
   final int windowSamples;
   final int strideSamples;

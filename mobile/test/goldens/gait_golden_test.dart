@@ -8,7 +8,8 @@ import 'package:smartinsole/device/device_providers.dart';
 import 'package:smartinsole/device/mock_data_source.dart';
 
 import '../alerts/alerts_rig.dart' show containerOf;
-import '../my_feet/gait_tab_test.dart' show demoToe, modelAnswering, pumpGait;
+import '../my_feet/gait_tab_test.dart'
+    show demoToe, modelAnswering, pumpGait, tooFewSensorsBaselines;
 import '../my_feet/my_feet_rig.dart';
 
 /// My feet › "การเดิน" (DESIGN-SPEC §8.3) at 100 % and 200 % text, on a
@@ -41,6 +42,14 @@ void main() {
       true,
       false,
     ),
+    // S13: a foot with more invalid sensors than training allowed.
+    (
+      'not_enough_sensors',
+      MockPreset.safe,
+      [demoToe, tooFewSensorsBaselines],
+      false,
+      false,
+    ),
     ('balance_warning', MockPreset.watch, [], false, false),
     ('one_foot', MockPreset.oneFootMissing, [], false, false),
     ('no_data', MockPreset.noData, [], false, false),
@@ -53,7 +62,7 @@ void main() {
           tester,
           preset,
           overrides: overrides,
-          baselines: state != 'no_baseline',
+          baselines: state != 'no_baseline' && state != 'not_enough_sensors',
           textScale: scale,
           size: Size(390, height),
         );

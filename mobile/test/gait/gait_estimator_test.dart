@@ -26,6 +26,7 @@ void main() {
       engine: rig.engine,
       thresholds: testThresholds,
       spec: testModelInput,
+      validity: testValidity,
     )..start();
     addTearDown(estimator.stop);
     // Both insoles' quiet-standing baselines (S9); 0 leaves the rows as
@@ -94,7 +95,7 @@ void main() {
       rig.walkBoth(const Duration(seconds: 8), walk);
       await pumpEventQueue();
       expect(runner.windows, isNotEmpty);
-      expect(runner.windows.first, hasLength(100 * modelChannelCount));
+      expect(runner.windows.first, hasLength(100 * testModelInput.inputWidth));
       var r = est.current!;
       expect(r.source, GaitSource.model);
       expect(r.gaitClass, GaitClass.toeWalking);
@@ -150,7 +151,7 @@ void main() {
   test('model ready but an insole without a baseline: the rules, never '
       'the model (S9, preprocessing)', () async {
     final runner = FakeRunner([0.05, 0.05, 0.8, 0.05, 0.05]);
-    List<double>? baseline;
+    List<double?>? baseline;
     final (rig, est) = makeRig(model: runner, baseline: false);
     est.baselineNow = () => baseline;
     rig.walkBoth(const Duration(seconds: 8), toe);
@@ -169,6 +170,68 @@ void main() {
     expect(runner.windows, isNotEmpty);
     r = est.current!;
     expect(r.source, GaitSource.model);
+  });
+
+  group('the S13 run trigger', () {
+    test('the model runs on a loaded window without the walking gate '
+        '(standing still too: the documented risk)', () async {
+      final runner = FakeRunner([0.05, 0.8, 0.05, 0.05, 0.05]);
+      final (rig, est) = makeRig(model: runner);
+      rig.walkBoth(
+        const Duration(seconds: 6),
+        const Gait.standing([10, 10, 10, 10, 10, 10]),
+      );
+      await pumpEventQueue();
+      expect(rig.engine.walkingNow(FootSide.left), isFalse);
+      expect(runner.windows, isNotEmpty);
+      expect(est.current!.source, GaitSource.model);
+      expect(est.current!.gaitClass, GaitClass.antalgic);
+    });
+
+    test('feet not loaded: no model run, and no rules result while not '
+        'walking', () async {
+      final runner = FakeRunner([0.05, 0.8, 0.05, 0.05, 0.05]);
+      final (rig, est) = makeRig(model: runner);
+      rig.walkBoth(
+        const Duration(seconds: 6),
+        const Gait.standing([1, 1, 1, 1, 1, 1]),
+      );
+      await pumpEventQueue();
+      expect(runner.windows, isEmpty);
+      expect(est.current, isNull);
+      expect(est.unavailable, isNull);
+    });
+
+    test('more masked FSR on a foot than training allowed: "not enough '
+        'sensors", no guess, the model not asked', () async {
+      final runner = FakeRunner([0.05, 0.8, 0.05, 0.05, 0.05]);
+      final (rig, est) = makeRig(model: runner);
+      final max = testValidity.maxMaskedFsrPerFoot;
+      // The left foot's first max + 1 FSR have no baseline value: masked
+      // in every window.
+      est.baselineNow = () => [
+        for (var c = 0; c < modelChannelCount; c++) c <= max ? null : 0.0,
+      ];
+      rig.walkBoth(const Duration(seconds: 8), walk);
+      await pumpEventQueue();
+      expect(runner.windows, isEmpty);
+      expect(est.current, isNull);
+      expect(est.unavailable, GaitUnavailable.notEnoughSensors);
+
+      // Exactly max masked: the model runs, the masks say which.
+      est.baselineNow = () => [
+        for (var c = 0; c < modelChannelCount; c++) c < max ? null : 0.0,
+      ];
+      rig.walkBoth(const Duration(seconds: 2), walk);
+      await pumpEventQueue();
+      expect(est.unavailable, isNull);
+      expect(est.current!.source, GaitSource.model);
+      final w = runner.windows.last;
+      final width = testModelInput.inputWidth;
+      expect(w.sublist(24, width), [
+        for (var k = 0; k < 12; k++) k < max ? 0.0 : 1.0,
+      ]);
+    });
   });
 
   test('no model: "no model" wins over "no baseline" (the release build '
@@ -210,10 +273,11 @@ void main() {
         expect(e.gaitClass, 'toe_walking');
         expect(e.confidence, 0.8);
 
-        // Standing: no new estimate; after a window + stride it is stale.
+        // Feet off the insoles (not loaded): no new estimate; after a
+        // window + stride it is stale.
         rig.walkBoth(
           const Duration(seconds: 4),
-          const Gait.standing([10, 10, 10, 10, 10, 10]),
+          const Gait.standing([1, 1, 1, 1, 1, 1]),
         );
         expect(est.modelEstimateFor(FootSide.right), isNull);
 

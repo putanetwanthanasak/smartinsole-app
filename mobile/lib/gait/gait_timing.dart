@@ -6,6 +6,10 @@
 /// `gait_embedding` is `[1, 32]` (DATA-CONTRACT §7.2).
 const gaitEmbeddingSize = 32;
 
+/// The `model_preprocess.json` version the app computes (S13: v2, the
+/// training fallback baseline rule).
+const preprocessSpecVersion = 2;
+
 /// Inference times kept for the debug screen's median and max.
 const inferenceStatsKept = 60;
 

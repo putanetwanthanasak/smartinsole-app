@@ -38,6 +38,7 @@
 | S11-2 | ⏳ 6 sites per foot: UI, docs, release 1.0.0+7, Note 10 checkpoint (with the S10 phone checks) | this PR · report 045 |
 | S10b | ✅ Study fixes: battery-255 "USB" / `SI-` capture guard, board binding (BACKLOG 80), dots, line breaks, no-photo finding; build 1.0.0+8, then **1.0.0+9 = the reconnect scan fix** (BACKLOG 91, found at its Note 10 checkpoint). **App frozen at 1.0.0+9** (user, 2026-12-05) | PR #43 · report 046 |
 | S12 | ⏳ Battery manual check (freeze reopened once by the user, 2026-12-09): a board reporting `battery_pct` 255 may start an `SI-` capture after the researcher's per-session, per-foot confirmation; build **1.0.0+10**, then re-frozen | this PR · report 048 |
+| S13 | ⏳ The frozen ML-2 v2 model in the app (freeze reopened by the user, 2026-12-10): training's baseline rule, live FSR validity masks, mask-aware re-export of the frozen weights, model trigger not gated on walking; inference only, recording unchanged; build **1.0.1+11** for app deployment only (study data 1–20 collected with +10) | this PR · report 051 |
 | SR | ⏳ with the real boards once their firmware passes (checklist in §3 SR); SR-1 done | — |
 | Study | ⏳ waits for IRB approval (second round in review since 2026-11-09; no fixed date) | — |
 | ML-1 | ⏳ Model A training pipeline on the laptop (`tools/model/`): LOSO, augmentation and channel-set ablation, the app's rules as baseline, export + loader check; tested on synthetic and TEST- data only (no study data yet). The app stays frozen at 1.0.0+9 and does not run the model | this PR · report 047 |
@@ -524,3 +525,10 @@ boards unless noted; record each result in the SR report.
 - Do not start any session whose "Requires" depends on it.
 - Open `S<ID>-fix` and do all 4 steps.
 - If stuck for more than a day, the user brings it back to Claude chat to re-plan.
+
+### S13 — Frozen ML-2 v2 model in the app (new, user 2026-12-10; freeze reopened)
+- **Requires:** PR #45 and #46 merged (main a4cc1d5), the tag `ml2-v2-frozen`. App +10 could not take a baseline on the study insoles (BACKLOG 97) and fed masks = 1 (BACKLOG 97), and its step detector misses real walking (BACKLOG 96).
+- **Do:** baseline = training's fallback rule (IMU gate only for a foot with a working IMU); live per-window FSR validity masks as training (`fsr_validity.dart`, `app_s13.py`), > 3 masked on a foot → "เซนเซอร์ใช้งานได้ไม่พอ"; a mask-aware re-export of the frozen core weights in new files (`model_input_v4.json`, `export_ml2_masked.py`); relative-pressure wrapper and normalisation unchanged; a Dart harness on the dev RAW sessions checked by `verify_ml2_real.py`; build **1.0.1+11**; deviation line in STUDY-CAPTURE.
+- **Constraints:** recording unchanged; no file hashed by the frozen v2 config edited; no subject codes or study numbers in the repo.
+- **Decisions (user 2026-12-10):** re-export (option 2) for app deployment only, thesis results from the tag; trigger = any window with both feet touched (any sample above `contactKpa`); live dead-channel rule (option 1), reported with toe walking separately, not tuned.
+- **Done when:** app inputs equal training's and outputs within 1e-5 with the same class on every dev window whose masks agree (all-valid and masked separately); app baseline accepted 10/10 and equal to training; capture schema unchanged; `final_ml2.py check` passes at the tag; the Note 10 checklist (report 051 §7) passes. Report 051.

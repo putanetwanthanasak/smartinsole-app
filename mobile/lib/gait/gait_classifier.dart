@@ -12,6 +12,7 @@ class GaitInput {
     required this.rightSteps,
     this.rows,
     this.baseline,
+    this.valid,
   });
 
   /// Unix ms of the newest sample both feet have.
@@ -29,7 +30,11 @@ class GaitInput {
   /// The two connected insoles' baselines as 24 model channels
   /// (`preprocess.dart`); null when either has none, and then Model A is
   /// not used (S9).
-  final List<double>? baseline;
+  final List<double?>? baseline;
+
+  /// The window's 12 FSR validity masks (true valid; the left foot's 6,
+  /// then the right's), from the same window as [rows] (S13).
+  final List<bool>? valid;
 }
 
 /// Classifies gait (contract §7.2's 5 classes). The Gait tab never knows

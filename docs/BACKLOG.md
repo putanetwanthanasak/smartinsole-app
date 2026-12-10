@@ -2136,7 +2136,7 @@ and does not model the app's `usable`/stale snapshot check (gap-free runs
 stand in for it). Write the chosen reading into §7.1/§7.5 when the
 contract is next touched.
 
-## 94. A trained Model A has never run on a phone **(found in ML-1, report 047)** — OPEN — needs a post-study build (not decided)
+## 94. A trained Model A has never run on a phone **(found in ML-1, report 047)** — PARTLY DONE in S13 (1.0.1+11, report 051): the masked re-export runs and passes its check on the emulator; the Note 10 figure waits for the S13 checkpoint
 
 The app is frozen at 1.0.0+9 and its release slot is empty. The export is
 checked by `verify_export.py` (a Python mirror of the app's loader and
@@ -2160,7 +2160,7 @@ goldens plus the Note 10 checkpoint stand in for emulator screenshots of
 the 255 state, since no mock preset reports 255 (2a).
 (Numbered 95 because 92–94 are taken on the unmerged ML-1 branch.)
 
-## 96. The walking gate rejects most windows of real walking **(found in ML-2, report 049)** — RESOLVED for ML-2 (user 2026-12-10, report 050); the app's detector is still open
+## 96. The walking gate rejects most windows of real walking **(found in ML-2, report 049)** — RESOLVED for ML-2 (user 2026-12-10, report 050) and for the app's model in S13 (1.0.1+11, report 051)
 
 The window filter replays the app's step detector (summed load ≤ contactKpa
 marks swing). On the study insoles the summed load rarely falls that low
@@ -2181,7 +2181,11 @@ detector to decide when Model A runs, so the deployed model and the
 trained one see different windows until the app's detector changes
 (post-study).
 
-## 97. App +10 cannot take a session baseline with the study insoles **(found in ML-2, report 049)** — OPEN — needs a post-study build (not decided)
+**S13 (user 2026-12-10, report 051):** the app runs the model on any
+window with both feet touched (a sample above `contactKpa` on each foot),
+not gated on the step detector; the rules keep it. Risk: BACKLOG 100.
+
+## 97. App +10 cannot take a session baseline with the study insoles **(found in ML-2, report 049)** — RESOLVED in S13, build 1.0.1+11 (report 051)
 
 `baseline_window.dart` refuses every right foot: the right insole has no
 IMU, all-zero accel gives |a| = 0, and the movement gate reads that as
@@ -2201,6 +2205,15 @@ exactly; on windows where training masked an FSR, the app-side input
 changes the output materially and often the class. Masked FSRs are
 common on these insoles, so a post-study app build that wants Model A
 needs mask inputs (a contract change) or working sensors.
+
+**S13 (user 2026-12-10, report 051):** the app uses training's fallback
+baseline rule (accepts all ten dev sessions, equal to `baseline_v2.json`
+wherever training has a value) and live per-window validity masks into a
+mask-aware re-export of the frozen weights (`model_input_v4.json`,
+`[1, 100, 36]`); with the masks equal to training's, outputs match
+within 1e-5 and the class matches on every dev window. Masks that
+differ (training's whole-trial ranges, the live dead-channel rule) are
+measured and reported locally, not tuned. Note 10 checkpoint pending.
 
 ## 98. Insole hardware faults found in the first ten sessions **(found in ML-2, report 049)** — OPEN — hardware team, before subject 11
 
@@ -2258,3 +2271,12 @@ decide; do not edit the lock. Cite only runs in the ledger.
 
 No tuning against final-N results.
 
+## 100. The app's model labels quiet standing **(found in S13, report 051)** — OPEN — thesis limitation, no change planned
+
+Since 1.0.1+11 the model runs on any window with both feet touched, not
+only while the step detector sees walking (user decision 2026-12-10, the
+detector misses most real walking on the study insoles). Quiet standing
+with both feet loaded therefore gets a gait label, though training saw
+only walking trials. The Gait tab is advice only and never a risk level
+(rule 11). Options after the study: a walking test that works on these
+insoles, or an "unknown" output trained on standing windows.

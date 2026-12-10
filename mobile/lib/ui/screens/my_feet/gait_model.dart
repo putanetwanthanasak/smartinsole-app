@@ -120,6 +120,7 @@ class GaitView {
     required this.bothUsable,
     required this.stepsToday,
     this.estimate,
+    this.unavailable,
     this.last,
     this.walkingPaiPct,
     this.standingPaiPct,
@@ -142,6 +143,9 @@ class GaitView {
 
   /// The estimate now; null when not walking or too few steps yet.
   final GaitEstimateView? estimate;
+
+  /// Why there is no estimate although the model would have run (S13).
+  final GaitUnavailable? unavailable;
 
   /// The newest earlier estimate, only while [estimate] is null and both
   /// feet are usable (no data shows no data; user decision 2026-10-25).
@@ -174,6 +178,7 @@ class GaitView {
       other.bothUsable == bothUsable &&
       other.stepsToday == stepsToday &&
       other.estimate == estimate &&
+      other.unavailable == unavailable &&
       other.last == last &&
       other.walkingPaiPct == walkingPaiPct &&
       other.standingPaiPct == standingPaiPct &&
@@ -187,6 +192,7 @@ class GaitView {
     bothUsable,
     stepsToday,
     estimate,
+    unavailable,
     last,
     walkingPaiPct,
     standingPaiPct,
@@ -272,6 +278,7 @@ GaitView gaitViewOf(
     bothUsable: both,
     stepsToday: counter.todayAt(s.at.millisecondsSinceEpoch),
     estimate: current == null ? null : GaitEstimateView.of(current, thresholds),
+    unavailable: both && current == null ? estimator.unavailable : null,
     last: previous == null
         ? null
         : GaitLastView(

@@ -12,6 +12,7 @@ import 'package:smartinsole/capture/capture_session.dart';
 import 'package:smartinsole/config/thresholds.dart';
 import 'package:smartinsole/device/device_manager.dart';
 import 'package:smartinsole/device/device_providers.dart';
+import 'package:smartinsole/gait/model_spec.dart';
 import 'package:smartinsole/gait/preprocess.dart';
 import 'package:smartinsole/storage/database.dart';
 import 'package:smartinsole/storage/storage_providers.dart';
@@ -130,6 +131,8 @@ Future<void> pumpCapture(
         // pumpApp sets these itself.
         thresholdsProvider.overrideWithValue(testThresholds),
         preprocessSpecProvider.overrideWithValue(testPreprocess),
+        // S13: the line's validity rules come from the model input spec.
+        modelInputSpecProvider.overrideWithValue(testModelInput),
         databaseProvider.overrideWithValue(rig.db),
         ...rig.overrides,
       ],

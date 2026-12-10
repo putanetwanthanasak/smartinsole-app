@@ -14,6 +14,7 @@ import '../../../capture/trial_baseline.dart';
 import '../../../config/thresholds.dart';
 import '../../../device/device_providers.dart';
 import '../../../gait/baseline_window.dart';
+import '../../../gait/gait_providers.dart' show validitySpecProvider;
 import '../../../gait/preprocess.dart';
 import '../../../storage/models.dart';
 import '../../../storage/storage_providers.dart';
@@ -564,6 +565,7 @@ class _TrialBaselineLineState extends ConsumerState<TrialBaselineLine> {
     widget.csv,
     spec: _spec,
     thresholds: ref.read(thresholdsProvider),
+    validity: ref.read(validitySpecProvider),
   );
 
   @override
@@ -609,7 +611,7 @@ class _TrialBaselineLineState extends ConsumerState<TrialBaselineLine> {
         final failed = [
           for (final side in FootSide.values)
             if (r.feet[side]!.failure case final f?)
-              '${sideName(side)}: ${baselineFailureEn(f, seconds)}',
+              '${sideName(side)}: ${baselineFailureEn(f, _spec.baselineMinRows)}',
         ];
         return CaptureBanner(
           palette: StatusColors.careful,
@@ -658,14 +660,8 @@ class SessionAlertsLine extends StatelessWidget {
 
 /// A baseline failure in words, for the researcher (English, as the rest
 /// of research capture).
-String baselineFailureEn(BaselineFailure f, int seconds) => switch (f) {
-  BaselineFailure.lostPackets => 'packets were lost',
-  BaselineFailure.reconnected => 'the insole reconnected',
-  BaselineFailure.calibrating => 'a TARE was running',
-  BaselineFailure.markedInvalid => 'part was marked invalid',
+String baselineFailureEn(BaselineFailure f, int minRows) => switch (f) {
+  BaselineFailure.tooFewRows => 'fewer than $minRows samples standing on it',
   BaselineFailure.wrongInsole => 'not an 8-sensor insole',
-  BaselineFailure.moved => 'the volunteer moved',
-  BaselineFailure.notLoaded => 'not standing on the insole',
-  BaselineFailure.tooShort => 'shorter than $seconds s',
   BaselineFailure.stopped => 'the insole stopped streaming',
 };

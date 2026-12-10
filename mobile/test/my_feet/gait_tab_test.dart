@@ -11,6 +11,8 @@ import 'package:smartinsole/gait/gait_providers.dart';
 import 'package:smartinsole/gait/model_classifier.dart';
 import 'package:smartinsole/rules/alert_providers.dart';
 import 'package:smartinsole/storage/baseline_repository.dart';
+import 'package:smartinsole/ui/screens/my_feet/gait_copy.dart'
+    show notEnoughSensorsLine;
 import 'package:smartinsole/ui/screens/connection_screen.dart';
 import 'package:smartinsole/ui/screens/my_feet/gait_model.dart';
 import 'package:smartinsole/ui/shell/app_shell.dart' show MyFeetTab;
@@ -52,6 +54,25 @@ final mockBaselines = storedBaselinesProvider.overrideWith(
         recordedAtMs: 0,
         sampleCount: 1500,
         values: List.filled(modelChannelsPerFoot, 0),
+      ),
+  ]),
+);
+
+/// S13: the left insole's baseline has no value for 4 of its 6 FSR (more
+/// than `validity.maxMaskedFsrPerFoot`), so every window has too many
+/// masked sensors on that foot. Pass with `baselines: false`.
+final tooFewSensorsBaselines = storedBaselinesProvider.overrideWith(
+  (ref) => Stream.value([
+    for (final side in FootSide.values)
+      FootBaseline(
+        side: side,
+        insoleId: 'MOCK-${side == FootSide.left ? 'L' : 'R'}-001',
+        recordedAtMs: 0,
+        sampleCount: 1500,
+        values: [
+          for (var c = 0; c < modelChannelsPerFoot; c++)
+            side == FootSide.left && c < 4 ? null : 0,
+        ],
       ),
   ]),
 );
@@ -345,6 +366,22 @@ void main() {
         findsOneWidget,
       );
       expect(byKey('gait-probabilities'), findsNothing);
+      await unmount(tester);
+    });
+
+    testWidgets('too many invalid sensors on a foot: "not enough sensors", '
+        'no guess (S13)', (tester) async {
+      await pumpGait(
+        tester,
+        MockPreset.safe,
+        baselines: false,
+        overrides: [demoToe, tooFewSensorsBaselines],
+      );
+      expect(byKey('gait-not-enough-sensors'), findsOneWidget);
+      expect(find.text('เซนเซอร์ใช้งานได้ไม่พอ'), findsOneWidget);
+      expect(find.text(notEnoughSensorsLine), findsOneWidget);
+      expect(byKey('gait-class'), findsNothing);
+      expect(find.text('เดินเขย่งปลายเท้า'), findsNothing);
       await unmount(tester);
     });
   });

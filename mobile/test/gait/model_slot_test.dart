@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:smartinsole/ble/packets.dart';
 import 'package:smartinsole/device/model_channels.dart';
 import 'package:smartinsole/gait/gait_class.dart';
+import 'package:smartinsole/gait/fsr_validity.dart';
 import 'package:smartinsole/gait/gait_estimator.dart';
 import 'package:smartinsole/gait/model_classifier.dart';
 import 'package:smartinsole/gait/model_spec.dart';
@@ -24,13 +25,33 @@ void main() {
   final check =
       jsonDecode(utf8.decode(dummyFile(checkFileName))) as Map<String, dynamic>;
 
-  group('model_input.json', () {
+  group('model_input_v4.json', () {
     test('the bundled copy is byte-identical to shared/', () {
-      // Fix: cp ../shared/model_input.json assets/config/
+      // Fix: cp ../shared/model_input_v4.json assets/config/
       expect(
         File(ModelInputSpec.assetPath).readAsBytesSync(),
-        File('../shared/model_input.json').readAsBytesSync(),
+        File('../shared/model_input_v4.json').readAsBytesSync(),
       );
+    });
+
+    test('version 3 (the frozen ML-2 v2 file) has the same 24 channels, '
+        'window and pairing', () {
+      final v3 = jsonDecode(
+        File('../shared/model_input.json').readAsStringSync(),
+      ) as Map<String, dynamic>;
+      final v4 = jsonDecode(
+        File(ModelInputSpec.assetPath).readAsStringSync(),
+      ) as Map<String, dynamic>;
+      expect(v3['version'], 3);
+      for (final k in const [
+        'channels',
+        'sampleRateHz',
+        'windowSamples',
+        'strideSamples',
+        'pairing',
+      ]) {
+        expect(v4[k], v3[k], reason: k);
+      }
     });
 
     test('pubspec.yaml bundles it (the app loads it at start)', () {
@@ -40,9 +61,15 @@ void main() {
       );
     });
 
-    test('window 2 s, stride 1 s, the app\'s 24 channels (version 3)', () {
-      expect(spec.version, 3);
+    test('window 2 s, stride 1 s, the app\'s 24 channels and 12 masks '
+        '(version 4)', () {
+      expect(spec.version, 4);
       expect(spec.channels, hasLength(24));
+      expect(spec.validityChannels, [
+        for (final side in const ['L', 'R'])
+          for (var i = 0; i < modelFsrCount; i++) '${side}_fsr${i}_valid',
+      ]);
+      expect(spec.inputWidth, 36);
       expect(spec.windowMs, 2000);
       expect(spec.strideMs, 1000);
       expect(spec.samplePeriodMs, 20);
@@ -98,9 +125,11 @@ void main() {
       }
     });
 
-    // Same 24 names as v3, but recorded for another insole: refused by
-    // version, never reused. A v2 (8-FSR, 28 channels) file the same way.
-    for (final (version, fsr) in const [(1, 6), (2, 8)]) {
+    // Same 24 names as v3/v4, but recorded for another insole (v1) or
+    // without masks (v3, the frozen export the app shipped in 1.0.0+10):
+    // refused by version, never reused. A v2 (8-FSR, 28 channels) file the
+    // same way.
+    for (final (version, fsr) in const [(1, 6), (2, 8), (3, 6)]) {
       test('a version-$version file ($fsr FSR per foot) is refused, never '
           'cut or padded (S8D, S11)', () {
         final old = {
@@ -122,7 +151,7 @@ void main() {
             isA<FormatException>().having(
               (e) => e.message,
               'message',
-              'normalization.json version is $version, model_input.json 3',
+              'normalization.json version is $version, model_input.json 4',
             ),
           ),
         );
@@ -248,6 +277,7 @@ void main() {
         engine: rig.engine,
         thresholds: testThresholds,
         spec: spec,
+        validity: testValidity,
       )..slot = slot;
       expect(estimator.describeSlot(), 'invalid in $releaseModelDir: $reason');
     });
@@ -308,9 +338,10 @@ void main() {
       final baseline = [
         for (final v in check['baseline'] as List) (v as num).toDouble(),
       ];
+      final valid = List.filled(12, true);
       await Future.wait([
-        model.runRows(rows, baseline),
-        model.runRows(rows, baseline),
+        model.runRows(rows, baseline, valid),
+        model.runRows(rows, baseline, valid),
       ]);
       expect(runner.windows, hasLength(2));
       expect(model.stats.count, 2);
@@ -321,16 +352,22 @@ void main() {
   group('check.json (the dummy, tools/model/make_dummy_model.py)', () {
     test('the app\'s window from the capture fixture equals Python\'s', () {
       // Through the app's own path: samples → ModelWindowBuilder (pairFeet,
-      // modelRow) → normalizeWindow. A swapped channel or foot fails here.
-      final (left, right) = fixtureSamples(spec.windowSamples);
-      final builder = ModelWindowBuilder(spec)
+      // modelRow) → normalizeWindow with the check's masks (one FSR
+      // masked). A swapped channel or foot fails here.
+      final (left, right) = fixtureSamples(
+        spec.windowSamples + testValidity.lookaheadSamples,
+      );
+      final builder = ModelWindowBuilder(spec, testValidity)
         ..add(batch(FootSide.left, left))
         ..add(batch(FootSide.right, right));
-      final rows = builder.latestRows();
+      final rows = builder.latestWindow()!.rows;
       expect(rows, hasLength(spec.windowSamples));
-      final window = normalizeWindow(rows!, [
-        for (final v in check['baseline'] as List) (v as num).toDouble(),
-      ], Normalization.parse(normJson, spec));
+      final window = normalizeWindow(
+        rows,
+        [for (final v in check['baseline'] as List) (v as num).toDouble()],
+        Normalization.parse(normJson, spec),
+        [for (final v in check['masks'] as List) (v as num) != 0],
+      );
       final expected = [
         for (final r in check['window'] as List)
           for (final v in r as List) (v as num).toDouble(),
@@ -396,28 +433,57 @@ void main() {
   group('ModelWindowBuilder', () {
     test('a gap inside the window: no window', () {
       final (left, right) = fixtureSamples(spec.windowSamples + 5);
-      final builder = ModelWindowBuilder(spec)
+      final builder = ModelWindowBuilder(spec, testValidity)
         ..add(batch(FootSide.left, left.sublist(0, 50)))
         ..add(batch(FootSide.left, left.sublist(53)))
         ..add(batch(FootSide.right, right));
-      expect(builder.latestRows(), isNull);
+      expect(builder.latestWindow(), isNull);
     });
 
     test('lost packets clear that foot', () {
-      final (left, right) = fixtureSamples(spec.windowSamples + 10);
-      final builder = ModelWindowBuilder(spec)
+      final (left, right) = fixtureSamples(spec.windowSamples + 30);
+      final builder = ModelWindowBuilder(spec, testValidity)
         ..add(batch(FootSide.left, left.sublist(0, 100)))
         ..add(batch(FootSide.right, right))
         ..add(batch(FootSide.left, left.sublist(100), missingBefore: 1));
-      expect(builder.latestRows(), isNull);
+      expect(builder.latestWindow(), isNull);
     });
 
-    test('too few rows: no window', () {
-      final (left, right) = fixtureSamples(spec.windowSamples - 1);
-      final builder = ModelWindowBuilder(spec)
+    test('too few rows (the window and its look-ahead): no window', () {
+      final n = spec.windowSamples + testValidity.lookaheadSamples;
+      final (left, right) = fixtureSamples(n);
+      ModelWindowBuilder fed(int k) => ModelWindowBuilder(spec, testValidity)
+        ..add(batch(FootSide.left, left.sublist(0, k)))
+        ..add(batch(FootSide.right, right.sublist(0, k)));
+      expect(fed(n - 1).latestWindow(), isNull);
+      expect(fed(n).latestWindow(), isNotNull);
+    });
+
+    test('the window ends lookaheadSamples before the newest row', () {
+      final n = spec.windowSamples + testValidity.lookaheadSamples;
+      final (left, right) = fixtureSamples(n + 7);
+      final builder = ModelWindowBuilder(spec, testValidity)
         ..add(batch(FootSide.left, left))
         ..add(batch(FootSide.right, right));
-      expect(builder.latestRows(), isNull);
+      final rows = builder.latestWindow()!.rows;
+      expect(rows.first.first, left[7].fsrKpa.first);
+      expect(rows.last.first, left[7 + spec.windowSamples - 1].fsrKpa.first);
+    });
+
+    test('a baseline-less channel is masked in every window', () {
+      final n = spec.windowSamples + testValidity.lookaheadSamples;
+      final (left, right) = fixtureSamples(n);
+      final w =
+          (ModelWindowBuilder(spec, testValidity)
+                ..add(batch(FootSide.left, left))
+                ..add(batch(FootSide.right, right)))
+              .latestWindow(
+                noBaseline: {
+                  FootSide.right: {4},
+                },
+              )!;
+      expect(w.valid[6 + 4], isFalse);
+      expect(w.feet[FootSide.right]!.why[4], FsrInvalid.noBaseline);
     });
   });
 }

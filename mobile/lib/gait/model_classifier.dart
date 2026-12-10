@@ -36,16 +36,23 @@ class ModelClassifier implements GaitClassifier {
   Future<GaitResult?> classify(GaitInput input) async {
     final rows = input.rows;
     final baseline = input.baseline;
-    if (rows == null || baseline == null || _busy) return null;
-    final out = await runRows(rows, baseline);
+    final valid = input.valid;
+    if (rows == null || baseline == null || valid == null || _busy) {
+      return null;
+    }
+    final out = await runRows(rows, baseline, valid);
     return resultOf(out.probs, input.atMs);
   }
 
   /// Preprocesses and runs [rows] (raw 24-channel rows) with [baseline]
-  /// (24 model channels). Runs are queued, never overlapped: the runner
-  /// answers one window at a time.
-  Future<ModelOutput> runRows(List<List<double>> rows, List<double> baseline) {
-    final window = normalizeWindow(rows, baseline, normalization);
+  /// (24 model channels) and the window's 12 FSR masks [valid]. Runs are
+  /// queued, never overlapped: the runner answers one window at a time.
+  Future<ModelOutput> runRows(
+    List<List<double>> rows,
+    List<double?> baseline,
+    List<bool> valid,
+  ) {
+    final window = normalizeWindow(rows, baseline, normalization, valid);
     final run = _last.then((_) async {
       _busy = true;
       try {
@@ -240,12 +247,20 @@ Future<ModelCheck?> runModelCheck({
     for (final v in list! as List) (v as num).toDouble(),
   ];
   final rows = [for (final r in check['rows'] as List) floats(r)];
-  final baseline = floats(check['baseline']);
+  final baseline = [
+    for (final v in check['baseline'] as List) (v as num?)?.toDouble(),
+  ];
+  final valid = [for (final v in check['masks'] as List) (v as num) != 0];
   final expectedWindow = [
     for (final r in check['window'] as List) ...floats(r),
   ];
-  final window = normalizeWindow(rows, baseline, classifier.normalization);
-  final out = await classifier.runRows(rows, baseline);
+  final window = normalizeWindow(
+    rows,
+    baseline,
+    classifier.normalization,
+    valid,
+  );
+  final out = await classifier.runRows(rows, baseline, valid);
   return ModelCheck(
     windowMaxDiff: _maxDiff(window, expectedWindow),
     probsMaxDiff: _maxDiff(out.probs, floats(check['gait_probs'])),

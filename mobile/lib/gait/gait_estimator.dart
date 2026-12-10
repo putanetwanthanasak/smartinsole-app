@@ -5,6 +5,7 @@ import '../ble/packets.dart';
 import '../config/thresholds.dart';
 import '../device/device_manager.dart';
 import '../device/foot_sample.dart' show FootBatch;
+import '../device/model_channels.dart';
 import '../device/rolling_peaks.dart';
 import '../rules/alert_engine.dart';
 import '../rules/gait_note.dart';
@@ -13,15 +14,24 @@ import 'cop.dart';
 import 'gait_class.dart';
 import 'gait_classifier.dart';
 import 'model_classifier.dart';
+import 'fsr_validity.dart';
 import 'model_spec.dart';
 import 'model_window.dart';
 import 'pti_asymmetry.dart';
 import 'rule_based_classifier.dart';
 
 /// Gait estimation for the whole app (kept alive by `StorageHost`, like
-/// the alert engine): every stride (1 s of sample time) while both feet
-/// walk, the model's result when it is loaded and confident, otherwise
-/// the rules' result (DATA-CONTRACT §7.5).
+/// the alert engine): every stride (1 s of sample time), the model's result
+/// when it is loaded and confident, otherwise the rules' result while both
+/// feet walk (DATA-CONTRACT §7.5).
+///
+/// The model runs (S13) when it is loaded, both insoles have a baseline,
+/// both feet are usable, a clean window exists and both feet are on the
+/// insoles in it (summed valid kPa above `steps.contactKpa` at least once
+/// per foot, user decision 2026-12-10); it does
+/// not wait for the step detector's walking gate, which misses most
+/// walking on insoles without an IMU. A window with more masked FSR on a
+/// foot than training allowed gives [GaitUnavailable.notEnoughSensors].
 ///
 /// - Inputs come from the 50 Hz path (rule 10): [DeviceManager.batches]
 ///   for the model window and the CoP, [AlertEngine.steps] for the rules,
@@ -35,8 +45,9 @@ class GaitEstimator {
     required this.engine,
     required this.thresholds,
     required this.spec,
+    required this.validity,
   }) : rules = RuleBasedClassifier(thresholds),
-       _window = ModelWindowBuilder(spec),
+       _window = ModelWindowBuilder(spec, validity),
        cop = CopTracker(keepMs: thresholds.maxStanceMs + spec.windowMs),
        ptiAsymmetry = PtiAsymmetry(windowMs: walkingPeakWindowMs);
 
@@ -44,6 +55,7 @@ class GaitEstimator {
   final AlertEngine engine;
   final Thresholds thresholds;
   final ModelInputSpec spec;
+  final ValiditySpec validity;
   final RuleBasedClassifier rules;
   final CopTracker cop;
   final PtiAsymmetry ptiAsymmetry;
@@ -55,7 +67,7 @@ class GaitEstimator {
   /// The connected insoles' quiet-standing baselines as 24 model channels,
   /// or null when either has none (S9; `baselineNowProvider`). Without
   /// one Model A is not used.
-  List<double>? Function() baselineNow = () => null;
+  List<double?>? Function() baselineNow = () => null;
   final _walk = {for (final side in FootSide.values) side: <Step>[]};
   final _subs = <StreamSubscription<Object?>>[];
   final _newest = <FootSide, double>{};
@@ -66,6 +78,7 @@ class GaitEstimator {
   GaitResult? _current;
   GaitResult? _last;
   GaitResult? _latestModel;
+  (GaitUnavailable, double)? _unavailable;
 
   ModelClassifier? get _model => switch (slot) {
     ModelReady(:final classifier) => classifier,
@@ -102,6 +115,18 @@ class GaitEstimator {
   GaitResult? get current {
     final c = _current;
     return c != null && _fresh(c) ? c : null;
+  }
+
+  /// Why this stride has no result although the model would have run
+  /// (fresh, like [current]); null otherwise.
+  GaitUnavailable? get unavailable {
+    final u = _unavailable;
+    final now = newestMs;
+    return u != null &&
+            now != null &&
+            now - u.$2 <= spec.windowMs + spec.strideMs
+        ? u.$1
+        : null;
   }
 
   /// The newest estimate ever shown, for "ผลล่าสุด" while not walking.
@@ -164,68 +189,90 @@ class GaitEstimator {
   void _stride(double now) {
     final n = ++_strideNo;
     final s = manager.snapshot();
+    final usable = s.left.usable && s.right.usable;
     final walking =
-        s.left.usable &&
-        s.right.usable &&
+        usable &&
         engine.walkingNow(FootSide.left) &&
         engine.walkingNow(FootSide.right);
-    if (!walking) {
+    _unavailable = null;
+    if (!usable) {
       _current = null;
       return;
     }
     final model = _model;
     final baseline = model == null ? null : baselineNow();
-    final input = GaitInput(
-      atMs: now,
-      leftSteps: List.unmodifiable(_walk[FootSide.left]!),
-      rightSteps: List.unmodifiable(_walk[FootSide.right]!),
-      rows: baseline == null ? null : _window.latestRows(),
-      baseline: baseline,
+    final steps = (
+      left: List<Step>.unmodifiable(_walk[FootSide.left]!),
+      right: List<Step>.unmodifiable(_walk[FootSide.right]!),
     );
-    if (model == null) {
-      _show(rules.classifyNow(input, because: RulesBecause.noModel));
-      return;
-    }
+    // The rules judge walking only (§7.5): no result while standing.
+    void rulesBecause(RulesBecause why) => _show(
+      walking
+          ? rules.classifyNow(
+              GaitInput(
+                atMs: now,
+                leftSteps: steps.left,
+                rightSteps: steps.right,
+              ),
+              because: why,
+            )
+          : null,
+    );
+    if (model == null) return rulesBecause(RulesBecause.noModel);
     // Preprocessing needs both insoles' baselines (S9): without one the
     // model is not used, and the Gait tab says why.
-    if (baseline == null) {
-      _show(rules.classifyNow(input, because: RulesBecause.noBaseline));
-      return;
-    }
+    if (baseline == null) return rulesBecause(RulesBecause.noBaseline);
     // The previous run is still going: its result is this stride's.
     if (model.busy) return;
-    // No gap-free window yet (contract §7.5: no model result means the
-    // rules).
-    if (input.rows == null) {
-      _show(rules.classifyNow(input, because: RulesBecause.noModel));
+    final window = _window.latestWindow(noBaseline: _noBaseline(baseline));
+    // No gap-free window yet, or a foot not loaded (contract §7.5: no
+    // model result means the rules).
+    if (window == null || !window.bothLoaded) {
+      return rulesBecause(RulesBecause.noModel);
+    }
+    if (window.tooManyMasked) {
+      _current = null;
+      _unavailable = (GaitUnavailable.notEnoughSensors, now);
       return;
     }
+    final input = GaitInput(
+      atMs: now,
+      leftSteps: steps.left,
+      rightSteps: steps.right,
+      rows: window.rows,
+      baseline: baseline,
+      valid: window.valid,
+    );
     model
         .classify(input)
         .then(
           (r) {
-            // A newer stride has decided already (or walking stopped).
+            // A newer stride has decided already.
             if (n != _strideNo) return;
-            if (r == null) {
-              _show(rules.classifyNow(input, because: RulesBecause.noModel));
-              return;
-            }
+            if (r == null) return rulesBecause(RulesBecause.noModel);
             _latestModel = r;
             if (r.confidence! >= thresholds.minConfidence) {
               _show(r);
             } else {
-              _show(
-                rules.classifyNow(input, because: RulesBecause.lowConfidence),
-              );
+              rulesBecause(RulesBecause.lowConfidence);
             }
           },
           // A failed run: the rules, like a model that is not there.
           onError: (Object _) {
             if (n != _strideNo) return;
-            _show(rules.classifyNow(input, because: RulesBecause.noModel));
+            rulesBecause(RulesBecause.noModel);
           },
         );
   }
+
+  /// Per foot, the FSR channels whose baseline is null.
+  Map<FootSide, Set<int>> _noBaseline(List<double?> baseline) => {
+    for (final side in FootSide.values)
+      side: {
+        for (var k = 0; k < modelFsrCount; k++)
+          if (baseline[modelChannelOffset(side) + k] == null) k,
+      },
+  };
 
   void _show(GaitResult? r) {
     _current = r;
