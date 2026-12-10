@@ -2113,7 +2113,7 @@ test with a board switched on 4 h later fails without the refresh
 was stopped by the user after 16 min (2026-12-05), before it could show
 the 30-min case: SR checklist item 18.
 
-## 92. Model A study run, when the study data exists **(found in ML-1, report 047)** — OPEN — after IRB and data collection
+## 92. Model A study run, when the study data exists **(found in ML-1, report 047)** — PARTLY DONE: interim N=10 run in ML-2 (report 049); the final-N re-run is BACKLOG 99
 
 The ML-1 pipeline (`tools/model/`) has run only on SYNTHETIC and
 REHEARSAL data, whose numbers say nothing about real gait. When the SI-
@@ -2159,3 +2159,102 @@ foot stops streaming, and a tick belongs to one subject code (1a); the
 goldens plus the Note 10 checkpoint stand in for emulator screenshots of
 the 255 state, since no mock preset reports 255 (2a).
 (Numbered 95 because 92–94 are taken on the unmerged ML-1 branch.)
+
+## 96. The walking gate rejects most windows of real walking **(found in ML-2, report 049)** — RESOLVED for ML-2 (user 2026-12-10, report 050); the app's detector is still open
+
+The window filter replays the app's step detector (summed load ≤ contactKpa
+marks swing). On the study insoles the summed load rarely falls that low
+during swing, so most gap-free windows of every gait fail the gate, and
+they fail at different rates per gait. The ML-2 gate rule triggered, so a
+no-gate sensitivity run exists (numbers in the local interim report only).
+The frozen config keeps the gate. Changing it for the final-N run would
+be a decision made on interim data; the same detector also decides when
+the app runs Model A. Options: keep it; replace it with a different
+walking test; or contactKpa per foot from the baseline. Decide before
+BACKLOG 99.
+
+**Decision (user 2026-12-10):** the gate is dropped from ML-2 v2. It
+failed its own pre-registered criterion (≥ 80 % pass per gait); the
+decision was made on that criterion, not on F1, and the interim no-gate
+results had been seen before it. Still open: the app uses the same
+detector to decide when Model A runs, so the deployed model and the
+trained one see different windows until the app's detector changes
+(post-study).
+
+## 97. App +10 cannot take a session baseline with the study insoles **(found in ML-2, report 049)** — OPEN — needs a post-study build (not decided)
+
+`baseline_window.dart` refuses every right foot: the right insole has no
+IMU, all-zero accel gives |a| = 0, and the movement gate reads that as
+"moved" on the first row. Its all-or-nothing notLoaded rule also refuses
+normal quiet standing on the left. Without both baselines
+`gait_estimator.dart` falls back to the rules (`noBaseline`), so Model A
+could not run in the app even if bundled (BACKLOG 94). ML-2 uses the
+user's fallback rule (`baseline_v2.py`) on the laptop. A post-study app
+fix would skip the IMU gate for a foot whose IMU reads all-zero and
+remove low-load rows instead of ending the baseline. Also: the deployable
+wrapper feeds masks = 1, so a field sensor failure reads as zeros.
+
+Measured in report 050 (`verify_ml2_real.py`, numbers local): wherever
+every FSR is valid, the exported model matches the training pipeline
+exactly; on windows where training masked an FSR, the app-side input
+(mask = 1, the channel counted in the foot's relative-pressure sum)
+changes the output materially and often the class. Masked FSRs are
+common on these insoles, so a post-study app build that wants Model A
+needs mask inputs (a contract change) or working sensors.
+
+## 98. Insole hardware faults found in the first ten sessions **(found in ML-2, report 049)** — OPEN — hardware team, before subject 11
+
+List: `~/smartinsole-data/ml2/hardware_faults.md` (local, not in git).
+In short:
+- right IMU absent; left IMU intermittently all-zero
+- left DS18B20s mostly read 0.0 in many sessions; right DS18B20s degrade
+  in later sessions; every 0.0, 85.0 and negative reading is flagged
+  "normal" (the firmware or app quality flag does not catch them)
+- BLE link loss on both feet
+- three FSR channels dead for whole trials
+- R fsr0 changes scale between sessions (sensor or board change, which
+  the user is confirming)
+- R fsr2/fsr3, L fsr1 and the left heel FSR decline over the study
+
+Updated list (user decision 6, 2026-12-10, report 050): the left heel
+FSR fades across sessions and is not masked, so its low values enter
+the model as data; the left DS18B20s are valid in only three sessions;
+the app's baseline refuses the right foot in every session (BACKLOG 97).
+
+Check, replace and recalibrate before subject 11.
+
+## 99. Final-N run of the frozen ML-2 v2 config **(ML-2, reports 049, 050)** — OPEN — after the remaining subjects
+
+Superseded procedure: report 049 §5 (v1 config, renamed folders, manual
+digest checks). For v2 (report 050 §4):
+1. Extract the new export read-only.
+2. `verify_inputs.py`.
+3. Build at NEW paths (`clean_v1-final/`, `clean_v2-final/`,
+   `ml2/baseline_v2-final.json`); do not rename or touch the interim
+   folders, which the lock re-hashes. `make_clean_v2.py` with the same
+   spec, extended only by mask ranges for the new sessions, decided
+   before looking at any results; then `baseline_v2.py`.
+4. Write a data manifest (clean_v2, baselines, index) and run
+   `final_ml2.py check --data …`, then `final_ml2.py final --data …`
+   from the tag **`ml2-v2-frozen`** (commit d06fccb):
+   `git worktree add ../smartinsole-ml2-final ml2-v2-frozen`, and run
+   both commands from there. A later main changes `load_capture.py`
+   (S12, PR #44), which the freeze hashes, so `load_config` refuses
+   there. Do not move or re-create the tag.
+
+App work after the freeze (S13 app fix, user 2026-12-10): branch from
+main after PR #45, so the collection app keeps the S12 battery check.
+It must not change any file the frozen v2 config hashes
+(`train_ml2.FROZEN_FILES`). After it, confirm that
+`final_ml2.py check` still passes in a worktree at the tag.
+
+`final` refuses unless the pinned final config and lock match, the
+tree is clean, and the ten development participants' inputs are
+byte-identical to the lock. It runs PRIMARY holdout (train on the
+development participants, test on everyone else) and SECONDARY LOSO on
+all N plus G2, and logs every run in `models/frozen/final-runs.jsonl`.
+If the development participants do not rebuild identically, stop and
+decide; do not edit the lock. Cite only runs in the ledger.
+
+No tuning against final-N results.
+
