@@ -95,6 +95,7 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--raw", type=Path, required=True)
     ap.add_argument("--clean-v1", type=Path, required=True)
     ap.add_argument("--clean-v2", type=Path, required=True)
+    ap.add_argument("--baselines", type=Path, help="baseline_v2.json: adds the app-baseline row")
     ap.add_argument("--label", required=True)
     ap.add_argument("--out-md", type=Path, required=True)
     ap.add_argument("--out-csv", type=Path, required=True)
@@ -136,9 +137,18 @@ def main(argv: list[str]) -> int:
                             q[qq] += 1
             per[code] = (c, q)
         bad = [n for n in names if any(temp_class(v) != "in" for _, v, _ in data[n][side]["temps"])]
+        pct = {code: 100 * c["in"] / max(1, sum(c.values())) for code, (c, _) in per.items()}
+        ok_codes = [code for code in subjects if pct[code] >= 80]
+        bad_codes = [code for code in subjects if pct[code] < 80]
+        zero_most = sum(per[c][0]["zero"] for c in bad_codes) >= 0.5 * sum(
+            sum(per[c][0].values()) - per[c][0]["in"] for c in bad_codes) if bad_codes else False
+        symptom = (f"valid (≥ 80 % of readings in 15–45 °C) only in {', '.join(ok_codes) or 'no session'}; "
+                   f"invalid elsewhere ({', '.join(bad_codes) or 'none'}"
+                   + ("; mostly 0.0" if zero_most else "") + "); every 0.0, 85.0 and negative reading carries "
+                   "quality 'normal'")
         ev = "; ".join(f"{code} {100 * c['in'] / max(1, sum(c.values())):.0f}% in 15–45 °C (0.0×{c['zero']}, 85.0×{c['85']}, "
                        f"neg×{c['negative']}; out-of-range flagged {dict(q) or '–'})" for code, (c, q) in per.items())
-        add("temperature (6 sites)", side, bad, "readings of 0.0, 85.0 or below 0 °C, all with quality 'normal'", ev)
+        add("temperature (6 sites)", side, bad, symptom, ev)
     # Link
     for side in "LR":
         def short(n):
@@ -177,6 +187,30 @@ def main(argv: list[str]) -> int:
         for k in range(6):
             level[(side, k)] = {code: p95([x for n in names if n.startswith(code) for x in data[n][side]["fsr"][k]])
                                 for code in subjects}
+    # Fading channels: the last session's walking p95 below 25 % of the first session's,
+    # on a channel not masked in clean_v2 (a masked channel is already listed above).
+    masked = {(sd, c) for (sd, c) in ch}
+    for (side, k), v in level.items():
+        first, last = v[subjects[0]], v[subjects[-1]]
+        if (side, f"fsr{k}") in masked or not first > 0 or not last < 0.25 * first:
+            continue
+        start = next(c for c in subjects if v[c] < 0.5 * first)
+        aff = [n for n in names if n.split("_")[0] >= start and any(t in n for t in GAIT_TRIALS)]
+        add(f"fsr{k}", side, aff, "signal fades across sessions (not masked: the low values enter the model as data)",
+            "walking p95 kPa: " + ", ".join(f"{c} {v[c]:.0f}" for c in subjects))
+    if a.baselines:
+        bl = json.loads(a.baselines.read_text())["subjects"]
+        for side in "LR":
+            refused = [(c, x["feet"][side]) for c, x in sorted(bl.items())
+                       if x["feet"][side].get("source") == "fallback" and not x["feet"][side].get("imu_working", True)]
+            if refused:
+                add("app baseline (session_baseline)", side, [x["trial"] for c, x in sorted(bl.items())
+                                                              if any(c == r[0] for r in refused)],
+                    "the app refuses the baseline of a foot without an IMU (all-zero accel reads as 'moved'), so "
+                    "app 1.0.0+10 has no baseline for this foot and the exported Model A cannot run in it with "
+                    "these insoles (gait_estimator needs both feet's baselines; it falls back to the rules)",
+                    f"{len(refused)}/{len(bl)} sessions refused: " + ", ".join(
+                        f"{c} {f['app_reason']} after {f['app_rows']} rows" for c, f in refused))
     preload = {side: {code: sorted(x for n in names if n.startswith(code) for x in data[n][side]["load"])
                       for code in subjects} for side in "LR"}
 

@@ -277,4 +277,9 @@ uv run --offline tools/model/train_ml2.py run --run-root <run root> --variant pr
 uv run --offline tools/model/train_ml2.py summarize --run-root <run root>
 uv run --offline tools/model/export_ml2.py --run-root <run root>
 uv run --offline tools/model/verify_export.py <export folder> --imu-invariant
+uv run --offline tools/model/verify_ml2_real.py --export <export folder> --out ~/smartinsole-data/ml2/<name>.md
+uv run --offline tools/model/final_ml2.py check --data <final data manifest>
+uv run --offline tools/model/final_ml2.py final --data <final data manifest>
 ```
+
+v2 (รายงาน 050): ผลหลักของวิทยานิพนธ์ = เทรนด้วยผู้เข้าร่วม 10 คนแรก ทดสอบกับคนที่ 11 ขึ้นไป รันด้วย `final_ml2.py final` คำสั่งเดียว ซึ่งตรวจ hash ของ config และไฟล์ล็อกที่ปักไว้ในโค้ด และไม่รับรายชื่อผู้เข้าร่วมหรือจำนวน epoch เป็นอาร์กิวเมนต์

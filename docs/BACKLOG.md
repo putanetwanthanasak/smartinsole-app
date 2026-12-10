@@ -2146,7 +2146,7 @@ on-device check), and laptop TFLite inference takes 0.09 ms, but the
 post-study build with the files in `mobile/assets/models/`. Whether to
 make one is the user's decision.
 
-## 96. The walking gate rejects most windows of real walking **(found in ML-2, report 049)** — OPEN — user decision before the final-N run
+## 96. The walking gate rejects most windows of real walking **(found in ML-2, report 049)** — RESOLVED for ML-2 (user 2026-12-10, report 050); the app's detector is still open
 
 The window filter replays the app's step detector (summed load ≤ contactKpa
 marks swing). On the study insoles the summed load rarely falls that low
@@ -2158,6 +2158,14 @@ be a decision made on interim data; the same detector also decides when
 the app runs Model A. Options: keep it; replace it with a different
 walking test; or contactKpa per foot from the baseline. Decide before
 BACKLOG 99.
+
+**Decision (user 2026-12-10):** the gate is dropped from ML-2 v2. It
+failed its own pre-registered criterion (≥ 80 % pass per gait); the
+decision was made on that criterion, not on F1, and the interim no-gate
+results had been seen before it. Still open: the app uses the same
+detector to decide when Model A runs, so the deployed model and the
+trained one see different windows until the app's detector changes
+(post-study).
 
 ## 97. App +10 cannot take a session baseline with the study insoles **(found in ML-2, report 049)** — OPEN — needs a post-study build (not decided)
 
@@ -2171,6 +2179,14 @@ user's fallback rule (`baseline_v2.py`) on the laptop. A post-study app
 fix would skip the IMU gate for a foot whose IMU reads all-zero and
 remove low-load rows instead of ending the baseline. Also: the deployable
 wrapper feeds masks = 1, so a field sensor failure reads as zeros.
+
+Measured in report 050 (`verify_ml2_real.py`, numbers local): wherever
+every FSR is valid, the exported model matches the training pipeline
+exactly; on windows where training masked an FSR, the app-side input
+(mask = 1, the channel counted in the foot's relative-pressure sum)
+changes the output materially and often the class. Masked FSRs are
+common on these insoles, so a post-study app build that wants Model A
+needs mask inputs (a contract change) or working sensors.
 
 ## 98. Insole hardware faults found in the first ten sessions **(found in ML-2, report 049)** — OPEN — hardware team, before subject 11
 
@@ -2186,33 +2202,36 @@ In short:
   the user is confirming)
 - R fsr2/fsr3, L fsr1 and the left heel FSR decline over the study
 
+Updated list (user decision 6, 2026-12-10, report 050): the left heel
+FSR fades across sessions and is not masked, so its low values enter
+the model as data; the left DS18B20s are valid in only three sessions;
+the app's baseline refuses the right foot in every session (BACKLOG 97).
+
 Check, replace and recalibrate before subject 11.
 
-## 99. Final-N re-run of the frozen ML-2 config **(ML-2, report 049)** — OPEN — after the remaining subjects
+## 99. Final-N run of the frozen ML-2 v2 config **(ML-2, reports 049, 050)** — OPEN — after the remaining subjects
 
-Run from a worktree at the frozen code (commit 5a1c60d, or report 049's
-branch tip; the 14 hashed files are identical). `train_ml2.py` refuses a
-later main, whose `load_capture.py` differs. Steps:
+Superseded procedure: report 049 §5 (v1 config, renamed folders, manual
+digest checks). For v2 (report 050 §4):
 1. Extract the new export read-only.
 2. `verify_inputs.py`.
-3. `make_clean_v2.py` with the same spec, extended only by mask ranges
-   for the new sessions, decided before looking at any results.
-4. `baseline_v2.py`.
-5. `train_ml2.py prep` / `run` (LOSO on all N) and `holdout` (train on
-   the first ten, test on the new subjects).
+3. Build at NEW paths (`clean_v1-final/`, `clean_v2-final/`,
+   `ml2/baseline_v2-final.json`); do not rename or touch the interim
+   folders, which the lock re-hashes. `make_clean_v2.py` with the same
+   spec, extended only by mask ranges for the new sessions, decided
+   before looking at any results; then `baseline_v2.py`.
+4. Write a data manifest (clean_v2, baselines, index) and run
+   `final_ml2.py check --data …`, then `final_ml2.py final --data …`
+   from a commit whose hashed files equal the freeze (this branch; a
+   later main changes `load_capture.py`, and `load_config` refuses).
 
-Manual checks the code does not do (spec review, report 049 §5):
-- Before step 1, rename the interim `clean_v1/`, `clean_v2/` and
-  `ml2/baseline_v2.json` to `*-interim-n10`, because the frozen config
-  names these paths. `make_clean_v2` refuses an existing folder and
-  `baseline_v2` overwrites silently.
-- Before step 5, check the canonical digest of `ml2-config.json` against
-  `ml2-config.sha256`. Only `run` compares a digest, and only against
-  `prep`'s own `run.json`.
-- Give `holdout --epochs-from` only a run whose `run.json` has the
-  frozen digest.
-- Write every output under `~/smartinsole-data/`. Five of the scripts
-  do not refuse a repo path.
+`final` refuses unless the pinned final config and lock match, the
+tree is clean, and the ten development participants' inputs are
+byte-identical to the lock. It runs PRIMARY holdout (train on the
+development participants, test on everyone else) and SECONDARY LOSO on
+all N plus G2, and logs every run in `models/frozen/final-runs.jsonl`.
+If the development participants do not rebuild identically, stop and
+decide; do not edit the lock. Cite only runs in the ledger.
 
 No tuning against final-N results.
 

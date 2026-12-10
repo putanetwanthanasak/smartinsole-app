@@ -1,5 +1,10 @@
 # 049 — ML-2: Model A on the study data, interim N=10 (laptop tools)
 
+> **Partly superseded by report 050** (user decisions of 2026-12-10 after
+> this report: walking gate dropped, dev round, v2 frozen, holdout on
+> participants 11+ as the primary result, the final-run lock). §2's gate
+> and G2 notes and §5's re-run procedure describe the v1 config.
+
 Session ML-2, branch `work/ml2-interim-n10`. The branch is stacked on
 `work/ml1-model-a-training` (ML-1, report 047), which is not merged yet.
 The plan was approved by the user on 2026-12-10 with amendments 1–4. The
