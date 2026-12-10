@@ -138,3 +138,42 @@ masked-export path. This does not affect the choice.
 - Validation and test inputs carry only the windows' own masks.
 - Trial votes, including the tie rule, are right.
 - The dev-stage guard refuses a synthetic session recoded with a study-style code outside the ten.
+
+## 3. Development round and freeze (after the pre-registration)
+
+All on the ten development subjects only, with the frozen dev config
+`57c797c5…` at commit `541bf9e` (pushed before the run). 21 runs:
+3 v3 window lengths, 3 shortcut checks and the v2 reference, each × seeds
+1–3. Numbers are in `~/smartinsole-data/ml3/dev-summary.md` and
+`dev-summary.json`.
+
+| check | outcome |
+|---|---|
+| `v2_rel_ref` equals the v2 development run's `v2_rel` | **bit-identical**: every fold and every window probability, all 3 seeds |
+| G2 shortcut check (masks only) at 2, 4 and 5 s | not triggered at any length |
+| selection rule (longer window only if ≥ 2.0 points better) | neither 4 s nor 5 s beat 2 s by the margin: **v3 = 2 s windows** (`v3_w2`) |
+| fixed epochs | median best epoch of `v3_w2`'s 30 dev folds, in the frozen final config |
+| v3 vs v2, per-class recall ≥ 80 % | reported outside the repo; not used to choose |
+| v2's frozen config, lock, ledger, `final_ml2.py` and tag | same SHA-256 before and after; the 18 v2 frozen files differ from the tag only in main's known `load_capture.py` |
+
+The development comparison of v3 and v2 is descriptive only. It used the
+same ten subjects that defined both models, so it is not evidence that v3
+is better. The pre-registered comparison is the final run on the new
+participants (§1.4).
+
+**Frozen** (outside the repo, `~/smartinsole-data/models/frozen/`):
+
+| file | SHA-256 |
+|---|---|
+| `ml3v3-dev-config.json` (canonical) | `57c797c5743b491f610141477319fffa790eeaa5095fad3616ceb718e02c09c9` |
+| `ml3v3-final-config.json` (canonical) | `59139bf6397d7b29552e58714abdd6a7fe25b60a350134ea233ab0a65615cb98` |
+| `ml3v3-final-lock.json` | `71b635d68ef9a6fd3bd3629142675d2ea2d7034b7e728c73b5b71cd53ad83e31` |
+
+Both final hashes are pinned in `final_ml3.py`. The commit carrying the
+pins is tagged **`ml3-v3-frozen`**. Run the v3 final from that tag, in a
+worktree, with the same final data manifest as v2's final run (BACKLOG 99,
+101): `final_ml3.py check --data …`, then `final_ml3.py final --data …`.
+
+Because v3 uses 2 s windows, it fits the app's model contract
+(`model_input_v4.json`). Deploying it is not part of this pass and would
+need its own decision after the final results.

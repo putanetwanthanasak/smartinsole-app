@@ -55,8 +55,8 @@ LOCK = FROZEN / "ml3v3-final-lock.json"
 LEDGER = FROZEN / "final-runs-v3.jsonl"
 
 # The pins. Change only by a commit that says why.
-FINAL_CONFIG_SHA256 = "PENDING"
-LOCK_SHA256 = "PENDING"
+FINAL_CONFIG_SHA256 = "59139bf6397d7b29552e58714abdd6a7fe25b60a350134ea233ab0a65615cb98"
+LOCK_SHA256 = "71b635d68ef9a6fd3bd3629142675d2ea2d7034b7e728c73b5b71cd53ad83e31"
 ALLOWED_ROTATIONS = {"out_toeing", "in_toeing"}       # in_toeing: excluded by the frozen config
 GIT_CLEAN_PATHS = ["tools", "shared"]
 
