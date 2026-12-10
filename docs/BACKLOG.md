@@ -2258,3 +2258,11 @@ decide; do not edit the lock. Cite only runs in the ledger.
 
 No tuning against final-N results.
 
+## 101. Model A v3, the pre-registered secondary model **(ML-3, report 052)** — OPEN — final run after the remaining subjects
+
+v3 (v2_rel + random FSR masking, window length chosen on the development
+data, trial-level votes) is frozen with its own lock (`final_ml3.py`, tag
+`ml3-v3-frozen`) and run on the new participants as a secondary result
+next to v2, whatever its development score. v2 stays the primary result.
+Run `final_ml3.py check`, then `final` from the tag, with the same final
+data manifest as v2's final run (BACKLOG 99).

@@ -42,6 +42,7 @@
 | Study | ⏳ waits for IRB approval (second round in review since 2026-11-09; no fixed date) | — |
 | ML-1 | ⏳ Model A training pipeline on the laptop (`tools/model/`): LOSO, augmentation and channel-set ablation, the app's rules as baseline, export + loader check; tested on synthetic and TEST- data only (no study data yet). The app stays frozen at 1.0.0+9 and does not run the model | this PR · report 047 |
 | ML-2 | ⏳ Model A on the study data, interim N=10 (laptop, `tools/model/`): clean_v2 layer (masks, ceiling restore), fallback baseline, pressure-only primary with validity masks + left-IMU ablation, shortcut check, sensitivity runs, frozen config for the final-N re-run, deployable `[1,100,24]` export with an IMU-zeroing layer, temperature descriptives, hardware fault list. Results stay in `~/smartinsole-data/ml2/` (none in the repo while interim); no app change. v2 (user 2026-12-10): no gate, in-toeing excluded, dev round → `v2_rel` frozen; final run locked to one command (`final_ml2.py`) | reports 049, 050 |
+| ML-3 | ⏳ Model A v3, pre-registered SECONDARY model (v2 stays primary): v2_rel + random FSR masking, window 2/4/5 s, trial-level votes; dev round on the first ten only, frozen (tag `ml3-v3-frozen`) before any model sees another participant | this branch · report 052 |
 
 **Demo state of the app:** installed on the Note 10 as release 1.0.0+5 (S9-2; S10 brings 1.0.0+6, S11 1.0.0+7); every screen is built. From S11-1 the app, the simulator and FW-1 are on 6 sites per foot (6 FSR + 6 temperature, contract v1.7); the phone build before 1.0.0+7 still expects 8 + 8.
 
@@ -524,3 +525,9 @@ boards unless noted; record each result in the SR report.
 - Do not start any session whose "Requires" depends on it.
 - Open `S<ID>-fix` and do all 4 steps.
 - If stuck for more than a day, the user brings it back to Claude chat to re-plan.
+
+### ML-3 — Model A v3, pre-registered secondary model (new, user 2026-12-10)
+- **Requires:** ML-2 v2 frozen (tag `ml2-v2-frozen`). Development data: the ten subjects in the v2 lock only.
+- **Do:** `augment_v3.py` (random FSR masking of training windows), `dataset_v3.py` (window length as a parameter), `train_ml3.py` (config, freeze, guard, LOSO, trial votes, holdout), `final_ml3.py` (separate pinned runner, own lock and ledger); a pre-registration (report 052 §1) committed and pushed before the development run.
+- **Decisions (user 2026-12-10):** v2 remains the primary result whatever v3 shows; v3 = v2_rel with v2's augmentation unchanged plus random FSR masking (no mirroring, no mixup); window lengths 2/4/5 s chosen by a fixed rule (longer only if ≥ 2 points better); trial-level majority and mean-probability votes and per-class recall (target ≥ 80 %) reported, not used to choose; v3 is run on the new participants whatever its development score; tag `ml3-v3-frozen`.
+- **Done when:** `ml3_selftest.py` passes on synthetic data; the pre-registration is pushed before the run; `v2_rel_ref` equals the v2 development run; the development round, the freeze and the v3 lock are done; report 052 is written. Numbers stay in `~/smartinsole-data/ml3/`.
