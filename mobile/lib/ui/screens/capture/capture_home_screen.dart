@@ -4,7 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../ble/ble_protocol.dart' show isExternalPower;
 import '../../../ble/packets.dart';
+import '../../../capture/capture_files.dart' show sideCode;
 import '../../../capture/capture_protocol.dart';
 import '../../../capture/capture_providers.dart';
 import '../../../capture/capture_session.dart';
@@ -12,6 +14,7 @@ import '../../../device/device_providers.dart';
 import '../../../device/display_snapshot.dart';
 import '../../../storage/models.dart' show captureStampOf;
 import '../../../storage/storage_providers.dart';
+import '../../clock.dart';
 import '../../theme/colors.dart';
 import '../../theme/dimens.dart';
 import '../../theme/typography.dart';
@@ -40,6 +43,45 @@ class _CaptureHomeScreenState extends ConsumerState<CaptureHomeScreen> {
   late int _seed = ref.read(orderSeedProvider)();
   Directory? _root;
 
+  /// Manual battery checks confirmed on this screen (S12), per foot: when,
+  /// for which board, and for which subject code (null: ticked before a
+  /// valid code was typed; the first valid code then claims it). Only
+  /// screen state, never carried to the next session: cleared when any
+  /// session opens and gone when the screen closes; a foot's tick is
+  /// dropped when that foot stops streaming, and every tick when the code
+  /// changes from the one it belongs to (user decision 1a, 2026-12-09).
+  final _manualCheck =
+      <FootSide, ({DateTime at, String board, String? code})>{};
+
+  /// The subject code changed: a tick keeps only its own code.
+  void _codeChanged() {
+    final code = _subject?.code;
+    setState(() {
+      for (final MapEntry(key: side, value: c)
+          in _manualCheck.entries.toList()) {
+        if (c.code == null) {
+          if (code != null) {
+            _manualCheck[side] = (at: c.at, board: c.board, code: code);
+          }
+        } else if (c.code != code) {
+          _manualCheck.remove(side);
+        }
+      }
+    });
+  }
+
+  /// A foot that stops streaming loses its tick: the researcher confirms
+  /// again after the board is back.
+  void _dropNotStreaming(DisplaySnapshot? snap) {
+    if (snap == null) return;
+    final gone = [
+      for (final side in _manualCheck.keys)
+        if (!snap.of(side).usable) side,
+    ];
+    if (gone.isEmpty) return;
+    setState(() => gone.forEach(_manualCheck.remove));
+  }
+
   @override
   void initState() {
     super.initState();
@@ -62,6 +104,9 @@ class _CaptureHomeScreenState extends ConsumerState<CaptureHomeScreen> {
       double.tryParse(c.text.trim().replaceAll(',', '.'));
 
   Future<void> _open(CaptureSession session) async {
+    // A tick belongs to the session it was given to (or to none):
+    // opening any session, new or resumed, clears them all (S12).
+    setState(_manualCheck.clear);
     // While the session screen is open, alerts carry its stamp
     // (BACKLOG 40). Recording and its timing never depend on this.
     final stamp = captureStampOf(session.sessionId);
@@ -89,19 +134,40 @@ class _CaptureHomeScreenState extends ConsumerState<CaptureHomeScreen> {
   bool _badNumber(TextEditingController c) =>
       c.text.trim().isNotEmpty && _num(c) == null;
 
+  /// The board a confirmation belongs to: BLE address + calibration id.
+  String _board(FootSide side) {
+    final source = ref.read(insoleDataSourceProvider(side));
+    return '${source.state.deviceId}|${source.calibration?.deviceId}';
+  }
+
+  /// The confirmations that still hold: the same board still reports 255.
+  /// A board swapped, or one now reporting a real level, needs none / a new
+  /// one.
+  Map<FootSide, DateTime> _validManualChecks(DisplaySnapshot? snap) => {
+    for (final MapEntry(key: side, value: c) in _manualCheck.entries)
+      if (snap != null &&
+          snap.of(side).usable &&
+          isExternalPower(snap.of(side).batteryPct) &&
+          c.board == _board(side))
+        side: c.at,
+  };
+
   Future<void> _start() async {
     final code = _subject;
     final root = _root;
     if (code == null || root == null) return;
     final deps = await ref.read(captureDepsProvider.future);
+    final checks = _validManualChecks(ref.read(displaySnapshotProvider).value);
     final session = CaptureSession.create(
       deps: deps,
       researchRoot: root,
       subject: _subjectInfo(code),
       roomTempC: _num(_room),
       seed: _seed,
+      batteryManualCheck: checks,
     );
     setState(() {
+      _manualCheck.clear();
       _seed = ref.read(orderSeedProvider)();
       for (final c in [_code, _footL, _footR, _room]) {
         c.clear();
@@ -195,11 +261,16 @@ class _CaptureHomeScreenState extends ConsumerState<CaptureHomeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(
+      displaySnapshotProvider,
+      (_, next) => _dropNotStreaming(next.value),
+    );
     final snap = ref.watch(displaySnapshotProvider).value;
     final sources = {
       for (final side in FootSide.values)
         side: ref.watch(insoleDataSourceProvider(side)),
     };
+    final manual = _validManualChecks(snap);
     final issues = {
       for (final side in FootSide.values)
         side: snap == null
@@ -209,6 +280,7 @@ class _CaptureHomeScreenState extends ConsumerState<CaptureHomeScreen> {
                 hasCalibration: sources[side]!.calibration != null,
                 rehearsal: _subject?.rehearsal ?? false,
                 calibrationId: sources[side]!.calibration?.deviceId,
+                manualBatteryCheck: manual.containsKey(side),
               ),
     };
     final precheckOk = issues.values.every((i) => i.isEmpty);
@@ -255,9 +327,27 @@ class _CaptureHomeScreenState extends ConsumerState<CaptureHomeScreen> {
             title: '1 · Pre-check',
             children: [
               for (final side in FootSide.values)
-                if (snap != null)
-                  FootLinkRow(view: snap.of(side), issues: issues[side])
-                else
+                if (snap != null) ...[
+                  FootLinkRow(view: snap.of(side), issues: issues[side]),
+                  if (snap.of(side).usable &&
+                      isExternalPower(snap.of(side).batteryPct))
+                    _ManualBatteryCheck(
+                      side: side,
+                      checked: manual.containsKey(side),
+                      required: !(code?.rehearsal ?? false),
+                      onChanged: (v) => setState(() {
+                        if (v) {
+                          _manualCheck[side] = (
+                            at: ref.read(clockProvider)(),
+                            board: _board(side),
+                            code: _subject?.code,
+                          );
+                        } else {
+                          _manualCheck.remove(side);
+                        }
+                      }),
+                    ),
+                ] else
                   FootLinkRow(
                     view: FootView(
                       side: side,
@@ -268,7 +358,9 @@ class _CaptureHomeScreenState extends ConsumerState<CaptureHomeScreen> {
               Text(
                 'Both feet streaming, battery ≥ '
                 '${CaptureTimings.minBatteryPct} %, firmware and '
-                'calibration read. Connect both insoles first '
+                'calibration read. A board that does not measure its '
+                'battery (USB/255) needs the manual battery check '
+                'ticked for SI- codes. Connect both insoles first '
                 '(Settings → เชื่อมต่อแผ่นรองเท้า).',
                 style: AppText.secondary,
               ),
@@ -292,7 +384,7 @@ class _CaptureHomeScreenState extends ConsumerState<CaptureHomeScreen> {
                   hintText: 'SI-001 (TEST-001 = rehearsal)',
                   errorText: codeError ? 'Use SI-nnn or TEST-nnn' : null,
                 ),
-                onChanged: (_) => setState(() {}),
+                onChanged: (_) => _codeChanged(),
               ),
               Text('Sex$optional', style: AppText.secondary),
               SegmentedButton<Sex>(
@@ -414,6 +506,43 @@ class _CaptureHomeScreenState extends ConsumerState<CaptureHomeScreen> {
       ),
     );
   }
+}
+
+/// The researcher's confirmation of a manual battery check for a board
+/// that doesn't measure its battery (`battery_pct` 255, S12). Required for
+/// `SI-` codes, optional for `TEST-`; recorded in the session either way.
+class _ManualBatteryCheck extends StatelessWidget {
+  const _ManualBatteryCheck({
+    required this.side,
+    required this.checked,
+    required this.required,
+    required this.onChanged,
+  });
+
+  final FootSide side;
+  final bool checked;
+  final bool required;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) => CheckboxListTile(
+    key: ValueKey('capture-battery-check-${sideCode(side)}'),
+    value: checked,
+    onChanged: (v) => onChanged(v ?? false),
+    controlAffinity: ListTileControlAffinity.leading,
+    contentPadding: EdgeInsets.zero,
+    title: Text(
+      "${side == FootSide.left ? 'Left' : 'Right'}: I charged this "
+      "insole's battery fully or measured it at ≥ 3.9 V just now.",
+      style: AppText.body,
+    ),
+    subtitle: Text(
+      required
+          ? 'Required for SI- codes. Write it in the battery log too.'
+          : 'Optional for TEST- codes; recorded if ticked.',
+      style: AppText.secondary,
+    ),
+  );
 }
 
 class _Section extends StatelessWidget {

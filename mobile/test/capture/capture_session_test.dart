@@ -510,6 +510,89 @@ void main() {
     });
   });
 
+  group('manual battery check (S12)', () {
+    test('sidecar and session.json: reported 255 kept, check per foot', () {
+      fakeAsync((async) {
+        final at = DateTime(2026, 11, 10, 8, 58);
+        final rig = CaptureRig(
+          async,
+          code: 'SI-001',
+          leftBattery: 255,
+          batteryManualCheck: {FootSide.left: at},
+        );
+        recordToEnd(rig);
+        final feet = sidecar(rig, 'SI-001_00_calibration_a1')['feet']! as Map;
+        final l = feet['L']! as Map<String, Object?>;
+        final r = feet['R']! as Map<String, Object?>;
+        expect(l['batteryStartPct'], 255);
+        expect(l['batteryEndPct'], 255);
+        expect(l['externalPowerStart'], isTrue);
+        expect(l['batteryManualCheck'], isTrue);
+        expect(l['batteryManualCheckUnixMs'], at.millisecondsSinceEpoch);
+        expect(r['batteryStartPct'], 85);
+        expect(r['batteryManualCheck'], isFalse);
+        expect(r['batteryManualCheckUnixMs'], isNull);
+        final j = readJson(File('${rig.session.dir.path}/session.json'));
+        expect(j['batteryManualCheck'], {
+          'L': {
+            'batteryManualCheck': true,
+            'batteryManualCheckUnixMs': at.millisecondsSinceEpoch,
+          },
+          'R': {'batteryManualCheck': false, 'batteryManualCheckUnixMs': null},
+        });
+
+        // A resumed session keeps its own check; the next trial's sidecar
+        // still carries it.
+        final resumed = CaptureSession.resume(
+          deps: CaptureDeps(
+            manager: rig.manager,
+            sources: {FootSide.left: rig.left, FootSide.right: rig.right},
+            cues: rig.cues,
+            now: rig.now,
+            appVersion: '1.0.0+1',
+          ),
+          dir: rig.session.dir,
+        );
+        expect(resumed.batteryManualCheck, {FootSide.left: at});
+        resumed.dispose();
+        rig.dispose();
+      });
+    });
+
+    test('a new session starts without one, even for the same board', () {
+      fakeAsync((async) {
+        final first = CaptureRig(
+          async,
+          code: 'SI-001',
+          leftBattery: 255,
+          rightBattery: 255,
+          batteryManualCheck: {
+            FootSide.left: DateTime(2026, 11, 10, 8, 58),
+            FootSide.right: DateTime(2026, 11, 10, 8, 59),
+          },
+        );
+        expect(first.session.batteryManualCheck.keys, hasLength(2));
+        first.dispose();
+        final next = CaptureRig(
+          async,
+          code: 'SI-003',
+          leftBattery: 255,
+          rightBattery: 255,
+        );
+        expect(next.session.batteryManualCheck, isEmpty);
+        final j = readJson(File('${next.session.dir.path}/session.json'));
+        expect(
+          [
+            for (final f in ['L', 'R'])
+              (j['batteryManualCheck']! as Map)[f]['batteryManualCheck'],
+          ],
+          [false, false],
+        );
+        next.dispose();
+      });
+    });
+  });
+
   group('pre-check', () {
     FootView view({
       FootConnection c = FootConnection.streaming,
@@ -523,6 +606,67 @@ void main() {
       kpa: c == FootConnection.streaming ? List.filled(fsr, 0) : null,
     );
 
+    const usbIssue =
+        'battery not measured (USB/255): SI- captures need the manual '
+        'battery check confirmed below; TEST- captures are allowed';
+
+    // S12: a board without battery measurement (255) passes an SI- start
+    // only with the researcher's manual check for that foot.
+    test('USB/255 with the manual check: SI- allowed, per foot', () {
+      final usb = view(battery: 255);
+      expect(precheckIssues(usb, hasCalibration: true), [usbIssue]);
+      expect(
+        precheckIssues(usb, hasCalibration: true, manualBatteryCheck: true),
+        isEmpty,
+      );
+      // TEST-: allowed with or without it.
+      for (final checked in [false, true]) {
+        expect(
+          precheckIssues(
+            usb,
+            hasCalibration: true,
+            rehearsal: true,
+            manualBatteryCheck: checked,
+          ),
+          isEmpty,
+        );
+      }
+      // Each foot is checked alone: one confirmed foot never clears the
+      // other (the screen passes each foot's own confirmation).
+      final both = {
+        for (final checked in [false, true])
+          checked: precheckIssues(
+            usb,
+            hasCalibration: true,
+            manualBatteryCheck: checked,
+          ),
+      };
+      expect(both[false], [usbIssue]);
+      expect(both[true], isEmpty);
+    });
+
+    test('a real 79 % has no confirmation path', () {
+      for (final rehearsal in [false, true]) {
+        expect(
+          precheckIssues(
+            view(battery: 79),
+            hasCalibration: true,
+            rehearsal: rehearsal,
+            manualBatteryCheck: true,
+          ),
+          ['battery 79 % < 80 %'],
+        );
+      }
+      expect(
+        precheckIssues(
+          view(battery: 80),
+          hasCalibration: true,
+          manualBatteryCheck: true,
+        ),
+        isEmpty,
+      );
+    });
+
     test('passes at 80 %, blocks at 79 %', () {
       expect(precheckIssues(view(battery: 80), hasCalibration: true), isEmpty);
       expect(precheckIssues(view(battery: 79), hasCalibration: true), [
@@ -533,10 +677,7 @@ void main() {
     // S10b: battery_pct 255 = no battery (USB power).
     test('USB power: refused for SI-, allowed for TEST-', () {
       final usb = view(battery: 255);
-      expect(precheckIssues(usb, hasCalibration: true), [
-        'no battery (USB power): SI- captures need the insole on its '
-            'battery; TEST- captures are allowed',
-      ]);
+      expect(precheckIssues(usb, hasCalibration: true), [usbIssue]);
       expect(
         precheckIssues(usb, hasCalibration: true, rehearsal: true),
         isEmpty,

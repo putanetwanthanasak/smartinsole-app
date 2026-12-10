@@ -955,7 +955,8 @@ The same, spaced out for reading:
 ### Acceptance: when an insole is ready for the study (user, 2026-12-05)
 
 This appendix is the acceptance spec for the insoles. The app is frozen at
-build 1.0.0+9 and its thresholds stay as shipped, so the insoles are made
+build 1.0.0+10 (S12 added only the capture pre-check's manual battery
+check for boards reporting `battery_pct` 255; no format change) and its thresholds stay as shipped, so the insoles are made
 to match the app, not the other way round. **An insole is ready** when
 both of these hold for it:
 

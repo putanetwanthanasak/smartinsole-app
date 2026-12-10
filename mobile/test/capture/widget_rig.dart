@@ -183,9 +183,11 @@ Future<void> fillStudyFields(
   String room = '27',
 }) async {
   await tester.ensureVisible(find.text('Female'));
+  await tester.pump();
   await tester.tap(find.text('Female'));
   await tester.pump();
   await tester.ensureVisible(byKey('capture-age'));
+  await tester.pump();
   await tester.tap(byKey('capture-age'));
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 500));
