@@ -74,4 +74,10 @@ said to stop before any install.
 
 ## 5. Build
 
-APK_LINES
+- `smartinsole-1.0.1+12-release.apk`, release build of commit 94a7a8b.
+- SHA-256 `73f935be6290d4ad1bd9b2b641fe78fdb16cf55dcc7076060fe6d0d2dedcb72f`.
+- In `~/smartinsole-releases/` with `SHA256SUMS` (read-only, outside the
+  repo). +11 stays there unchanged.
+- Model, normalization and thresholds files inside the APK are
+  byte-identical to +11's; same signing certificate.
+- `tool/check_release_resources.sh` passes.
