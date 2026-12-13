@@ -1,7 +1,7 @@
 # 053 — Home's green card text (1.0.1+13)
 
-Text-only fix after S14 (report 052), user request 2026-12-14. **Not
-installed**: that waits for the user.
+Text-only fix after S14 (report 052), user request 2026-12-14. **Never
+installed**: 1.0.1+14 (report 054) replaced it and settles both open points.
 
 - The green card's line "น้ำหนักและความอุ่นของเท้าทั้งสองข้างอยู่ในเกณฑ์ปกติ"
   is now "ยังไม่มีการแจ้งเตือน". The insoles' kPa is not calibrated, so the
