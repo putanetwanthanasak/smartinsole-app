@@ -22,7 +22,7 @@ class SummaryBanner extends StatelessWidget {
     super.key,
     required this.level,
     required this.title,
-    required this.line,
+    this.line,
     this.linkLabel,
     this.onLink,
     this.linkKey,
@@ -31,7 +31,9 @@ class SummaryBanner extends StatelessWidget {
 
   final PatientLevel level;
   final String title;
-  final String line;
+
+  /// Null: the title alone, centred on the icon.
+  final String? line;
   final String? linkLabel;
   final VoidCallback? onLink;
   final Key? linkKey;
@@ -59,7 +61,9 @@ class SummaryBanner extends StatelessWidget {
             container: true,
             child: MergeSemantics(
               child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
+                crossAxisAlignment: line == null
+                    ? CrossAxisAlignment.center
+                    : CrossAxisAlignment.start,
                 children: [
                   ExcludeSemantics(
                     child: Container(
@@ -85,12 +89,13 @@ class SummaryBanner extends StatelessWidget {
                           title,
                           style: AppText.button.copyWith(color: palette.text),
                         ),
-                        Text(
-                          line,
-                          style: AppText.secondary.copyWith(
-                            color: palette.text,
+                        if (line case final line?)
+                          Text(
+                            line,
+                            style: AppText.secondary.copyWith(
+                              color: palette.text,
+                            ),
                           ),
-                        ),
                       ],
                     ),
                   ),

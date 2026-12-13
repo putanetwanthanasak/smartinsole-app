@@ -145,12 +145,12 @@ abstract final class FootDotColors {
     legendRadius: 5,
   );
   static const medium = FootDotStyle(
-    fill: Color(0xFFF0B340),
+    fill: Color(0xFF4FA3BC),
     radius: 10,
     legendRadius: 7,
   );
   static const high = FootDotStyle(
-    fill: Color(0xFFC2410C),
+    fill: Color(0xFF155E75),
     radius: 12,
     legendRadius: 9,
   );
@@ -165,7 +165,8 @@ abstract final class FootDotColors {
   static const outlineWidth = 2.0;
   static const legendOutlineWidth = 1.5;
 
-  /// The "high" pulse ring (DESIGN-SPEC §12.2).
+  /// The pulse ring of a site with an active pressure alert (DESIGN-SPEC
+  /// §12.2; S14: no longer every "high" dot).
   static const pulseRing = Color(0xFFC2410C);
   static const pulseRingWidth = 2.5;
 
@@ -178,8 +179,9 @@ abstract final class FootDotColors {
     legendRadius: 7,
   );
 
-  /// Alert detail: the ring around the zone that triggered (DESIGN-SPEC
-  /// §7.3: 3 px at radius + 5, view-box units, decision 36), painted
+  /// The ring around the zone of a pressure alert: the one that triggered
+  /// (alert detail) or the one alerting now (Home, My feet; S14). Red is
+  /// used for nothing else on a pressure map (DESIGN-SPEC §7.3: 3 px at radius + 5, view-box units, decision 36), painted
   /// beneath every dot.
   static const triggerRing = Color(0xFFC2410C);
   static const triggerRingWidth = 3.0;

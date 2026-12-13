@@ -77,6 +77,9 @@ const thaiWords = {
   // S13: the Gait tab's "not enough sensors" line.
   'อ่านค่าไม่ได้': 'อ่าน|ค่า|ไม่|ได้',
   'ท่าเดิน': 'ท่า|เดิน',
+  // S14: the "no pressure alert" banner and the Gait tab's "no result".
+  'แรงกด': 'แรง|กด',
+  'เมื่อมั่นใจพอ': 'เมื่อ|มั่นใจ|พอ',
 };
 
 /// [phrase] with a [wordJoiner] between its words ([thaiWords]), so no line

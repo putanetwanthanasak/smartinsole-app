@@ -15,7 +15,6 @@ import 'package:smartinsole/storage/models.dart';
 import 'package:smartinsole/storage/temperature_repository.dart';
 import 'package:smartinsole/ui/screens/alerts/alert_view.dart';
 
-import '../helpers/pump_app.dart' show testThresholds;
 import 'storage_rig.dart';
 
 /// S11 (DATA-CONTRACT v1.7, 6 sites) changed no table: a phone that ran a
@@ -194,7 +193,7 @@ void main() {
     expect(tempMapOf(temp), isNull);
     expect(footLayout.nameThOf(temp.zone!), 'ส้นเท้าด้านนอก');
     final peak = (await alerts.byId(peakId))!;
-    final map = pressureMapOf(peak, testThresholds)!;
+    final map = pressureMapOf(peak)!;
     expect(map.levels[FootSide.left], hasLength(footLayout.zones.length));
     expect(
       ((peak.details!['map'] as Map)['left'] as Map)['kpa'],
@@ -202,7 +201,7 @@ void main() {
       reason: 'stored as written',
     );
     final retiredPeak = (await alerts.byId(retiredPeakId))!;
-    expect(pressureMapOf(retiredPeak, testThresholds), isNull);
+    expect(pressureMapOf(retiredPeak), isNull);
     // Titles carry word joiners (display only, S10).
     expect(
       copyOf(retiredPeak).title.replaceAll('\u2060', ''),

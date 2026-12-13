@@ -13,7 +13,7 @@ import 'package:smartinsole/ui/screens/alerts/alert_view.dart';
 import 'package:smartinsole/ui/clock.dart';
 import 'package:smartinsole/ui/screens/foot_check/foot_check_copy.dart';
 import 'package:smartinsole/ui/screens/my_feet/gait_copy.dart'
-    show notEnoughSensorsLine;
+    show noResultLine, notEnoughSensorsLine;
 import 'package:smartinsole/ui/screens/my_feet/my_feet_copy.dart';
 import 'package:smartinsole/ui/theme/typography.dart';
 
@@ -163,26 +163,22 @@ void main() {
     }
   });
 
-  test(
-    'the My feet Safe banner keeps "เกินไป" and "ทั้งสองข้าง" (BACKLOG 82)',
-    () {
+  test('the "no pressure alert" banner keeps "แรงกด" and the Gait tab keeps '
+      '"เมื่อมั่นใจพอ" (S14)', () {
+    expectTogetherAtEverySize(
+      safePressureBanner.title,
+      keepTogether('แรงกด'),
+      AppText.button,
       // Banner text: the screen less 144 dp (216 on a 360 dp phone).
-      final bannerWidths = [for (var w = 176.0; w <= 340; w += 1) w];
-      final b = safePressureBanner;
-      expectTogetherAtEverySize(
-        b.line,
-        keepTogether('เกินไป'),
-        AppText.secondary,
-        bannerWidths,
-      );
-      expectTogetherAtEverySize(
-        b.title,
-        keepTogether('ทั้งสองข้าง'),
-        AppText.button,
-        bannerWidths,
-      );
-    },
-  );
+      [for (var w = 176.0; w <= 340; w += 1) w],
+    );
+    expectTogetherAtEverySize(
+      noResultLine,
+      keepTogether('เมื่อมั่นใจพอ'),
+      AppText.secondary,
+      [for (var w = 168.0; w <= 340; w += 1) w],
+    );
+  });
 
   test('the Gait tab keeps "อ่านค่าไม่ได้" and "ท่าเดิน" in "not enough '
       'sensors" (S13)', () {

@@ -1,7 +1,6 @@
 import '../../../config/foot_layout.dart';
 import '../../../rules/alert_copy.dart';
 import '../../../rules/patient_status.dart';
-import '../../../rules/pressure_level.dart';
 import '../../../text/thai_break.dart';
 import 'home_model.dart';
 
@@ -61,19 +60,19 @@ StatusCopy statusCopy(PatientStatus status) {
   }
 }
 
-/// Pressure card caption and whether it is the high-zone warning.
+/// No pressure alert holds now: My feet's banner title and Home's caption
+/// (S14, user wording). It claims only what the rules check.
+final noPressureAlert = 'ยังไม่มีการเตือนเรื่อง${keepTogether('แรงกด')}';
+
+/// Pressure card caption and whether it is a warning. The warning follows
+/// the active pressure alert, as My feet's banner does, never the dots.
 (String, bool) mapCaption(FootMapView left, FootMapView right) {
-  FootMapView? high;
   for (final m in [left, right]) {
-    if (m.topLevel == PressureLevel.high) {
-      // Both feet high: name the left one first, as the boards read.
-      high ??= m;
-    }
-  }
-  if (high != null) {
-    final zone = footLayout.zones[high.topChannel!];
+    final c = m.alertChannel;
+    if (c == null) continue;
+    final zone = footLayout.zones[c];
     return (
-      '${zone.region.displayTh}${sideTh(high.side)}รับ${keepTogether('น้ำหนัก')}มาก',
+      '${zone.region.displayTh}${sideTh(m.side)}รับ${keepTogether('น้ำหนัก')}มาก',
       true,
     );
   }
@@ -82,17 +81,22 @@ StatusCopy statusCopy(PatientStatus status) {
     return ('ยังไม่มีข้อมูล ต้องเชื่อมต่อแผ่นรองเท้าก่อน', false);
   }
   if (withData.length == 1) {
-    return ('แรงกดเท้า${sideTh(withData.single.side)}กระจายดี', false);
+    return ('$noPressureAlertเท้า${sideTh(withData.single.side)}', false);
   }
-  return ('แรงกดกระจายดีทั้งสองข้าง', false);
+  return (noPressureAlert, false);
 }
 
-/// Screen-reader label of one foot map, e.g. "เท้าซ้าย ปลายเท้ารับน้ำหนักมาก".
+/// Screen-reader label of one foot map, e.g. "เท้าซ้าย
+/// ปลายเท้ารับน้ำหนักมากกว่าจุดอื่น".
 String mapLabel(FootMapView m) {
   final foot = 'เท้า${sideTh(m.side)}';
   if (!m.hasData) return '$foot ยังไม่มีข้อมูล';
+  final alert = m.alertChannel;
+  if (alert != null) {
+    return '$foot มีการเตือนที่${footLayout.zones[alert].nameTh}';
+  }
   final level = m.topLevel;
-  if (level == null) return '$foot แรงกดกระจายดี';
+  if (level == null) return '$foot ทุกจุดรับน้ำหนักน้อย';
   final zone = footLayout.zones[m.topChannel!];
   return '$foot ${zone.region.th}รับน้ำหนัก${level.th}';
 }

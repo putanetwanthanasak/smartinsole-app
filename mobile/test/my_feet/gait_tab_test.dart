@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
-import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_test/flutter_test.dart' hide expect;
 import 'package:smartinsole/ble/packets.dart';
 import 'package:smartinsole/device/device_providers.dart';
 import 'package:smartinsole/device/mock_data_source.dart';
@@ -22,6 +22,7 @@ import 'package:smartinsole/ui/widgets/confidence_segments.dart';
 
 import '../alerts/alerts_rig.dart' show containerOf;
 import '../gait/gait_rig.dart';
+import '../helpers/plain_text.dart';
 import '../helpers/pump_app.dart';
 import 'my_feet_rig.dart';
 
@@ -159,9 +160,9 @@ void main() {
   ) async {
     await pumpGait(tester, MockPreset.standing);
     expect(_in('gait-now-card', find.text('ยืนหรือนั่งอยู่')), findsOneWidget);
-    expect(find.text('ยังไม่มีผลตอนนี้'), findsOneWidget);
+    expect(find.text('ยังไม่มีผลที่ชัดเจน'), findsOneWidget);
     expect(
-      find.text('ระบบจะประเมินท่าเดินเมื่อคุณเดินต่อเนื่องสักครู่'),
+      findPlainText('เดินต่อเนื่องสักครู่ ระบบจะแสดงผลเมื่อมั่นใจพอ'),
       findsOneWidget,
     );
     // Never walked in this run: no last result.
@@ -185,7 +186,7 @@ void main() {
     for (var i = 0; i < 5; i++) {
       await tester.pump(const Duration(seconds: 1));
     }
-    expect(find.text('ยังไม่มีผลตอนนี้'), findsOneWidget);
+    expect(find.text('ยังไม่มีผลที่ชัดเจน'), findsOneWidget);
     expect(
       tester.widget<Text>(byKey('gait-last')).data,
       matches(RegExp(r'^ผลล่าสุด \d\d:\d\d · เดินปกติ$')),

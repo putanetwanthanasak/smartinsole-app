@@ -8,6 +8,8 @@ import 'package:smartinsole/rules/alert_code.dart';
 import 'package:smartinsole/rules/alert_copy.dart';
 import 'package:smartinsole/text/thai_break.dart';
 import 'package:smartinsole/ui/screens/foot_check/foot_check_copy.dart';
+import 'package:smartinsole/ui/screens/my_feet/gait_copy.dart'
+    show noResultLine;
 import 'package:smartinsole/ui/screens/my_feet/my_feet_copy.dart';
 import 'package:smartinsole/ui/theme/typography.dart';
 
@@ -278,14 +280,9 @@ void main() {
       );
     }
 
-    // S10b: the Safe banner's line (BACKLOG 82) and the foot-check
-    // finding title (BACKLOG 85).
-    check(
-      safePressureBanner.line,
-      AppText.secondary,
-      'My feet Safe line',
-      lineWidths: bannerWidths,
-    );
+    // S14: the Gait tab's "no result" line.
+    check(noResultLine, AppText.secondary, 'Gait no result');
+    // S10b: the foot-check finding title (BACKLOG 85).
     check(FootCheckCopy.foundTitle, AppText.pageTitle, 'finding', title: true);
     check(
       FootCheckCopy.foundTitle,

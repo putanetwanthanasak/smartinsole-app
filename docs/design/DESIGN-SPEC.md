@@ -71,13 +71,15 @@ The whole app uses style D ("แบบ D" on the design canvas). Theme files in 
 
 The status colours also drive summary banners, alert tags, message and warning boxes and the selected "มี / ไม่แน่ใจ" answer. Device alerts (connection, battery) use the No-data colours with their own icon (`bluetooth-off`, `battery-low`).
 
-### Foot-map dots (differ in hue, lightness and size)
+### Foot-map dots (differ in lightness and size)
+
+**S14 (build 1.0.1+12): the level is the site's share of its own foot's load, not a kPa level.** Share = the site's 2 s peak / the sum of that foot's six 2 s peaks. Low below 20 %, medium 20–40 %, high above 40 % (`lib/ui/pressure_share.dart`; display constants, not clinical thresholds). One blue ramp: the dots say where the load is, never that it is too much. Red `#C2410C` is only the ring (and pulse) of a site with a level-3 pressure alert. The alert rules keep their kPa levels.
 
 | Level | Fill | Radius (SVG units, 120-wide foot) | Word |
 |---|---|---|---|
 | Low | `#BFE2EB` | 8 | "น้อย" |
-| Medium | `#F0B340` | 11 | "ปานกลาง" |
-| High | `#C2410C` | 14 | "มาก" |
+| Medium | `#4FA3BC` | 11 | "ปานกลาง" |
+| High | `#155E75` | 14 | "มากกว่าจุดอื่น" |
 | No data | `#FFFFFF` | 10 | — |
 
 Pressure dots (view-box units) since S10b (decision 36, build 1.0.0+8): low 7, medium 10, high 12; no data and not recorded 9 (the old 10 scaled by 7/8); the trigger ring (alert detail, §7.3) at radius + 5, 3 px, **painted beneath every dot**, so a neighbour inside its reach is drawn over it. MTH1 and MTH5 sit 25.1 and 24.3 units from MTH2–3 (§5): a ring around a high MTH1/MTH5 dot reaches 2.5–3.3 units under a low MTH2–3 dot (5.5–6.3 under a medium), and two high neighbours' outlines overlap by about 2. The top-3 row dots stay 0.8 × the level radius (diameters 11.2 / 16 / 19.2 px; were 12.8 / 17.6 / 22.4), checked readable on the Note 10 (report 046). (S11-2 / decision 34: 8 / 11 / 14, no data 10, ring + 7, ring on top; S8D-2: 6 / 8 / 10, no data 7, for 8 zones.) Every dot has a 2 px `inkMuted` outline; a no-data dot has a 2 px dashed (4 3) `inkSubtle` outline instead. A zone not recorded in an old alert (§7.3) is a plain outline circle at radius 9. Legend dots: radius 5 / 7 / 9 with a 1.5 px `inkMuted` outline. Level boundaries come from `thresholds.json` (on the boards: low below `watchKpa`, medium from `watchKpa`, high from `alertKpa`); never hardcode them.
@@ -258,13 +260,13 @@ Top to bottom (gap 24):
 2. **Foot chips** (2 columns, gap 16; stacked full width above text scale 1.3, like the small cards: S10, BACKLOG 54; min height 72, white, `outline` 1.5 px, radius 16, padding 12 16; each chip is a link to Connection): 12 px dot (filled `connected` when connected, hollow `#64748B` ring when not) + "เท้าซ้าย"/"เท้าขวา" (18/600) over "แบต {n}%" or "ไม่ได้เชื่อมต่อ" (16, `inkMuted`, indented 20). Low battery: the low-battery style (§5).
 3. **Status card** (status background, radius 20, padding 24, gap 8; a polite live region): icon in a 56 white circle (radius 28, 32 px icon) → title (32/700, status text colour) → detail (18) → advice box for Be careful and Rest your feet only (white, radius 12, padding 16: "สิ่งที่ควรทำตอนนี้" 16/700 + advice 18) → button "เชื่อมต่อแผ่นรองเท้า" for No data only (primary, with `bluetooth`; opens Connection).
 4. **Foot-check card** (only while today's check is not done; the whole card is one link to Foot check › Start; min height 88, white, `outline` 1.5 px, radius 16, padding 16 20): camera icon in a 48 `primarySoft` circle + "วันนี้ยังไม่ได้ดูเท้า" (18/600) + "ถ่ายรูปและตอบคำถาม ใช้เวลา 1 นาที" (16, `inkMuted`) + chevron.
-5. **Pressure card** (white, `divider` border, radius 16, padding 24 24 8 24): "น้ำหนักที่เท้ารับอยู่ตอนนี้" (20/600) → left and right foot maps (84×188, gap 48, §5 geometry; labels "ซ้าย"/"ขวา" 16/600 `inkMuted`) → one-line caption in plain Thai (16/600; `ink`, or the Be-careful text colour with a warning icon when a zone is high) → legend "น้อย" / "ปานกลาง" / "มาก" → full-width row link "ดูเพิ่ม" + chevron (16/600 `primary`, min height 48, `divider` top border; opens My feet › "แรงกด").
+5. **Pressure card** (white, `divider` border, radius 16, padding 24 24 8 24): "น้ำหนักที่เท้ารับอยู่ตอนนี้" (20/600) → left and right foot maps (84×188, gap 48, §5 geometry; labels "ซ้าย"/"ขวา" 16/600 `inkMuted`) → one-line caption in plain Thai (16/600; `ink` "ยังไม่มีการเตือนเรื่องแรงกด", or the Be-careful text colour with a warning icon while a level-3 pressure alert holds, whose site is ringed on the map; S14) → "สัดส่วนน้ำหนักของเท้าแต่ละข้าง" (16 `inkMuted`) over the legend "น้อย" / "ปานกลาง" / "มากกว่าจุดอื่น" → full-width row link "ดูเพิ่ม" + chevron (16/600 `primary`, min height 48, `divider` top border; opens My feet › "แรงกด").
 6. **Two small cards** (2 columns, gap 16, white, `divider` border, radius 16, padding 16, gap 8):
    - "ความอุ่นของเท้า" (`thermometer` 20 `outline`, 16/600) → difference "{x.x}°" (36/700) → "ต่างกันซ้าย–ขวา" (16, `inkMuted`) → plain-Thai note (16/600; Rest-your-feet text colour with an `octagon-alert` icon when ΔT triggers).
    - "การลงน้ำหนัก" (`scale` 20 `outline`, 16/600) → "{L} : {R}" (36/700) → bar (10 tall, radius 5: left share `primary`, right share `accentLight`, track `track`, 2×16 centre tick `ink`) with "ซ้าย"/"ขวา" under its ends → plain-Thai note (Be-careful colour + icon when uneven).
    - No data: "—" in `inkMuted` and "ต้องเชื่อมต่อทั้งสองข้าง".
 
-The page scrolls; the bottom bar stays fixed. The status card, foot map and small cards follow the 3-level mapping (FLUTTER-PLAN §7): level 2 shows Safe with orange dots / orange notes only.
+The page scrolls; the bottom bar stays fixed. The status card, foot map and small cards follow the 3-level mapping (FLUTTER-PLAN §7): level 2 shows Safe with orange notes only (no orange dots since S14).
 
 ### Copy per status
 
@@ -275,7 +277,7 @@ The page scrolls; the bottom bar stays fixed. The status card, foot map and smal
 | Rest your feet | "ควรพักเท้าตอนนี้" | "เท้าขวาอุ่นกว่าเท้าซ้าย 2.6 องศา ติดต่อกันมาสักพัก" | "นั่งพักเท้า แล้วตรวจดูว่ามีรอยแดงหรือแผลไหม ถ้าพรุ่งนี้ยังเป็นอยู่ ควรไปพบแพทย์" |
 | No data | "ยังไม่ได้รับข้อมูล" | "ยังไม่ได้เชื่อมต่อแผ่นรองเท้า จึงยังบอกไม่ได้ว่าเท้าปลอดภัยหรือไม่" | (connect button) |
 
-Board captions and screen-reader labels for the maps, e.g. caption "ปลายเท้าซ้ายรับน้ำหนักมาก", map labels "เท้าซ้าย ปลายเท้ารับน้ำหนักมาก" / "เท้าขวา แรงกดกระจายดี"; notes "สองข้างอุ่นใกล้เคียงกัน", "เท้าขวาอุ่นกว่าปกติ", "ซ้ายและขวาพอ ๆ กัน", "ลงน้ำหนักเท้าซ้ายมากกว่า".
+Board captions and screen-reader labels for the maps, e.g. caption "ปลายเท้าซ้ายรับน้ำหนักมาก", map labels (S14) "เท้าซ้าย มีการเตือนที่โคนนิ้วหัวแม่เท้า" / "เท้าขวา ส้นเท้ารับน้ำหนักปานกลาง" / "เท้าขวา ทุกจุดรับน้ำหนักน้อย"; notes "สองข้างอุ่นใกล้เคียงกัน", "เท้าขวาอุ่นกว่าปกติ", "ซ้ายและขวาพอ ๆ กัน", "ลงน้ำหนักเท้าซ้ายมากกว่า".
 
 The real detail text is generated from the rule that caused the status (alert code + foot side + zone) in plain Thai. Never show the terms or units kPa, ΔT or PAI on Home; the temperature difference appears only as "{x.x}°".
 
@@ -293,7 +295,7 @@ Codes follow DATA-CONTRACT v1.5 §8.3: **8 codes** (user decision; an earlier "9
 | `PRESSURE_PEAK` (3) | Be careful | Yes | "ควรระวัง" | "ปลายเท้าซ้ายรับน้ำหนักมากตอนเดิน" / "ลองเดินช้าลง ก้าวให้สั้นลง หรือนั่งพักสักครู่" | Alert detail |
 | `PRESSURE_PTI` (3) | Be careful | Yes | "ควรระวัง" | No board example; same pattern, copy written in S7 (§14) | Alert detail |
 | `LOAD_CONCENTRATION` (3) | Be careful | Yes | "ควรระวัง" | "น้ำหนักลงที่ส้นเท้าขวาจุดเดียวมากเกินไป" / "ลองยืนให้น้ำหนักลงทั้งฝ่าเท้า หรือเปลี่ยนท่ายืน" | Alert detail |
-| `PRESSURE_WATCH` (2) | Safe + orange dot | No | — | — | — |
+| `PRESSURE_WATCH` (2) | Safe (stored only; no orange dot since S14) | No | — | — | — |
 | `ASYMMETRY_PEAK` (2) | Safe + orange balance note | No | — | — | — |
 | `DEVICE_LOST` (1) | No data | Yes | "อุปกรณ์" (`bluetooth-off`) | "แผ่นรองเท้าซ้ายหลุดการเชื่อมต่อ" / "ตรวจว่าแผ่นรองเท้าเปิดอยู่ แล้วเชื่อมต่อใหม่" | Alert detail |
 | `BATTERY_LOW` (1) | Status unchanged; low-battery style (§5) | Yes | "อุปกรณ์" (`battery-low`) | "แบตเตอรี่แผ่นรองเท้าขวาเหลือน้อย" / "ชาร์จแบตเตอรี่ก่อนใช้ครั้งต่อไป" | Connection |
@@ -325,7 +327,7 @@ Top to bottom (gap 24):
 3. **"สิ่งที่ควรทำ"** (emphasised card): numbered steps.
 4. **"ตำแหน่งที่พบ"** (temperature and pressure codes only): both feet (84×188, gap 48, labels "ซ้าย"/"ขวา"), caption (16/600, status text colour), legend.
    - Temperature (S8D-2; 6 sites per foot since S11): every site of both feet (§1 temperature sites; the boards drew 2 at radius 15, ring 23). On the warmer foot every site the alert lists (`details.tempSites`) is "Warmer", and the site the alert names is "Warmer, ringed"; every other site, and every site of the other foot, is "Plain". Under the caption, when 2 or more sites qualified, a line in 16 `inkMuted` lists them, the named one first: "จุดที่อุ่นกว่าบนเท้า{ข้าง}: {จุด} · {จุด}" (draft). Legend "จุดที่อุ่นกว่า" / "จุดวัดอื่น". A `TEMP_DELTA` stored before S8D (schema v1), or one a v1.6 build stored at a retired site (§5), has no map; a retired site in its list is named in the sites line but not marked.
-   - Pressure: level dots; the zone that triggered gets a 3 px `#C2410C` ring at radius + 7 (as on the boards; + 5 in S8D-2 at 8 zones). A pressure map a v1.6 build stored has 8 entries; the first 6 are drawn. Legend "น้อย" / "ปานกลาง" / "มาก".
+   - Pressure: level dots; the zone that triggered gets a 3 px `#C2410C` ring at radius + 7 (as on the boards; + 5 in S8D-2 at 8 zones). A pressure map a v1.6 build stored has 8 entries; the first 6 are drawn. Legend "น้อย" / "ปานกลาง" / "มากกว่าจุดอื่น" (S14).
 5. **"ทำไมแอปถึงเตือน"**: text 18. For `PRESSURE_PEAK`, `PRESSURE_PTI` and `LOAD_CONCENTRATION`, a gait note may follow (box `bg`, radius 12, padding 16, `footprints` 24 `primary`, text 16): the text from DATA-CONTRACT §8.3.1, only when Model A's class matches the zone with confidence ≥ `minConfidence`. It never changes the level.
 6. **Details expander** (§5) with the numbers.
 7. Disclaimer line.
@@ -342,7 +344,7 @@ Board copy (⚠️ draft, Appendix A):
 | Step 2 | "ตรวจดูว่ามีรอยแดงหรือแผลไหม" | "นั่งพักสักครู่ แล้วขยับเท้าเปลี่ยนท่า" | "วางโทรศัพท์ไว้ใกล้ ๆ" |
 | Step 3 | "ถ้าพรุ่งนี้ยังเป็นอยู่ ควรไปพบแพทย์" | "ตรวจว่ารองเท้าไม่คับ และไม่มีอะไรอยู่ในรองเท้า" | "กด \"เชื่อมต่ออีกครั้ง\" ด้านล่าง" |
 | Map caption | "กลางส้นเท้าขวาอุ่นกว่ากลางส้นเท้าซ้าย" (+ "จุดที่อุ่นกว่าบนเท้าขวา: กลางส้นเท้า · ขอบเท้าด้านนอก" with 2 sites) | "จุดที่มีวงล้อม: โคนนิ้วหัวแม่เท้าซ้าย" | (no map) |
-| Map labels | "เท้าซ้าย จุดวัดความอุ่นทั้ง 6 จุด" / "เท้าขวา กลางส้นเท้า และขอบเท้าด้านนอกอุ่นกว่าเท้าซ้าย" | "เท้าซ้าย โคนนิ้วหัวแม่เท้ารับน้ำหนักมาก" / "เท้าขวา แรงกดกระจายดี" | — |
+| Map labels | "เท้าซ้าย จุดวัดความอุ่นทั้ง 6 จุด" / "เท้าขวา กลางส้นเท้า และขอบเท้าด้านนอกอุ่นกว่าเท้าซ้าย" | "เท้าซ้าย โคนนิ้วหัวแม่เท้ารับน้ำหนักมากกว่าจุดอื่น" / "เท้าขวา ส้นเท้ารับน้ำหนักปานกลาง" (S14) | — |
 | Why | "เมื่อเท้าข้างหนึ่งอุ่นกว่าอีกข้างที่ตำแหน่งเดียวกันต่อเนื่อง อาจเป็นสัญญาณเริ่มต้นของการอักเสบใต้ผิวหนัง ซึ่งมักเกิดก่อนจะเห็นแผล" | "แรงกดที่สูงมากซ้ำ ๆ ที่จุดเดิมขณะเดิน อาจทำให้ผิวบริเวณนั้นช้ำและเกิดแผลได้ โดยเฉพาะเมื่อเท้ารู้สึกได้น้อยลง" | "แอปต้องได้รับข้อมูลจากแผ่นรองเท้าทั้งสองข้าง จึงจะเทียบน้ำหนักและความอุ่นของเท้าได้" |
 | Gait note | — | "ตรวจพบรูปแบบเดินเขย่งปลายเท้า ซึ่งอาจเพิ่มแรงกดบริเวณปลายเท้า" (§8.3.1, toe walking) | — |
 | Action | "ดูความอุ่นของเท้า" | "ดูแรงกดที่เท้า" | "เชื่อมต่ออีกครั้ง" |
@@ -361,7 +363,7 @@ Details rows (label / board value). Thresholds come from `thresholds.json`; the 
 
 How the rows are filled (S6B): values come from the stored alert; the threshold stored with it wins over today's `thresholds.json`. kPa, kPa·s and % are whole numbers; °C one decimal; thresholds without a trailing ".0". "ที่มาของเกณฑ์" is `thresholds.json` `sources` for the code and is hidden when it is "—" (as on the `DEVICE_LOST` board). "ขณะนั้น" and "รูปแบบการเดิน" appear only when the alert stored them. "หลุดการเชื่อมต่อนาน" rounds the stored minutes up. Dates use the Buddhist year. The detail time for days before yesterday is "{weekday d MMM} HH:mm" (e.g. "อังคาร 20 ต.ค. 16:20").
 
-**Pressure map (S6B).** The map shows the levels at the moment the alert was raised: the alert engine stores both feet's 2 s rolling-peak map with every pressure alert (`details.map`, the same rule as Home's map). A foot that was not usable then is drawn as No data; its label is Home's ("เท้าขวา แรงกดกระจายดี" etc.). Alerts stored before S6B have no map: only the ringed zone is filled (`PRESSURE_PEAK`: its kPa level; `PRESSURE_PTI` / `LOAD_CONCENTRATION`: a plain outline, since their values are not kPa) and every other zone is a plain outline circle (`inkMuted` 2 px, no fill, no dashes) that means "not recorded", never the No-data style.
+**Pressure map (S6B).** The map shows the levels at the moment the alert was raised: the alert engine stores both feet's 2 s rolling-peak map with every pressure alert (`details.map`, the same rule as Home's map). A foot that was not usable then is drawn as No data; its label is Home's. **S14:** the colours are recomputed for display from the stored kPa as load shares; the stored kPa `levels` stay in the database and are not drawn. Alerts stored before S6B have no map: the triggering zone is ringed and every zone is a plain outline circle (`inkMuted` 2 px, no fill, no dashes) that means "not recorded", never the No-data style.
 
 `PRESSURE_PTI` and `LOAD_CONCENTRATION` follow the `PRESSURE_PEAK` layout (map with the ringed zone, action "ดูแรงกดที่เท้า"). Until S7 settles what PTI means (BACKLOG 31), PTI values appear only in the details (decision 4); the `PRESSURE_PTI` alert itself is raised as the contract defines it (decision 1).
 
@@ -380,13 +382,13 @@ Banner by state:
 
 | State | Banner (title / line) | Extra |
 |---|---|---|
-| Safe (also level 2: orange dots allowed) | "แรงกดกระจายดีทั้งสองข้าง" / "ยังไม่มีจุดใดรับน้ำหนักมากเกินไป" | — |
+| Safe (also level 2) | "ยังไม่มีการเตือนเรื่องแรงกด", title only (S14, user wording) | — |
 | Be careful | "ปลายเท้าซ้ายรับน้ำหนักมาก" / "โคนนิ้วหัวแม่เท้าซ้ายรับแรงกดสูงต่อเนื่อง" | Link "ดูสิ่งที่ควรทำ" → the alert detail |
 | No data | "ยังไม่ได้รับข้อมูล" / "ต้องเชื่อมต่อแผ่นรองเท้าก่อน" | Primary button "เชื่อมต่อแผ่นรองเท้า" |
 
-- **Card "น้ำหนักที่เท้ารับอยู่ตอนนี้"**: both feet at 108×241 (gap 40, labels "ซ้าย"/"ขวา"), legend, then "จุดที่รับน้ำหนักมากที่สุดตอนนี้" (16/700 `inkMuted`) with the top 3 of the 6 zones. Each row (padding 12 0, `divider` top border): dot (level radius × 0.8, as on the boards; S8D-2's × 1.12 gave the same size at 6 / 8 / 10) + zone name (18/600) over side (16 `inkMuted`: "เท้าซ้าย", "เท้าขวา" or "ทั้งสองข้าง") + level word on the right (16/700: "น้อย" / "ปานกลาง" / "มาก"; "มาก" in `#5E3E00` with `triangle-alert` 18).
+- **Card "น้ำหนักที่เท้ารับอยู่ตอนนี้"**: both feet at 108×241 (gap 40, labels "ซ้าย"/"ขวา"), legend, then "จุดที่รับน้ำหนักมากที่สุดตอนนี้" (16/700 `inkMuted`) with the top 3 of the 6 zones. Each row (padding 12 0, `divider` top border): dot (level radius × 0.8, as on the boards; S8D-2's × 1.12 gave the same size at 6 / 8 / 10) + zone name (18/600) over side (16 `inkMuted`: "เท้าซ้าย", "เท้าขวา" or "ทั้งสองข้าง") + level word on the right (16/700: "น้อย" / "ปานกลาง" / "มากกว่าจุดอื่น"). S14: ranked by load share; the site of an active pressure alert comes first, on its own foot, and reads "กำลังเตือน" in `#5E3E00` with `triangle-alert` 18.
 - **No data:** dashed outlines and white dots, the text "ยังไม่มีข้อมูล ต้องเชื่อมต่อแผ่นรองเท้าก่อน" (16/600 `inkMuted`, centred), no zone list, no details expander.
-- **Details:** table "แรงกดตอนนี้ (kPa)" with columns "จุด" / "ซ้าย" / "ขวา" (6 zones, numbers right-aligned in 64 px columns, tabular figures), then rows:
+- **Details:** table "แรงกดตอนนี้ (kPa โดยประมาณ)" with the line "ยังไม่ได้สอบเทียบ ตัวเลขอาจคลาดเคลื่อนมาก" under it (S14) and columns "จุด" / "ซ้าย" / "ขวา" (6 zones, numbers right-aligned in 64 px columns, tabular figures), then rows:
   - "แรงกดสูงสุดขณะเดิน (5 นาทีล่าสุด)" — "ซ้าย 132 · ขวา 126 kPa"
   - "แรงกดสะสม (PTI)" — "ซ้าย 41 · ขวา 39 kPa·s"
   - "น้ำหนักลงจุดเดียวมากที่สุด" — "ซ้าย 31% · ขวา 30%"
@@ -424,7 +426,7 @@ Banner by state:
   - Result: 56 `primarySoft` circle with `footprints` 28 `primary` + class name (26/700) over a short description (16 `inkMuted`).
   - Model result (confidence ≥ `minConfidence`): "ความมั่นใจ" + 3 segments (36×10, radius 5, gap 4; filled `primary`, empty `track`) + word: 2 segments "ปานกลาง" (below 0.85), 3 segments "สูง" (0.85 and up). Results below `minConfidence` are not shown; the rules take over (S8A).
   - Rule-based result: "ประเมินด้วยกฎพื้นฐาน เพราะโมเดล AI ยังไม่พร้อม" (16 `inkMuted`).
-  - Not walking: 56 circle `#E9EEF0` with `circle-pause` 28 `#55666E` + "ยังไม่มีผลตอนนี้" (22/700) + "ระบบจะประเมินท่าเดินเมื่อคุณเดินต่อเนื่องสักครู่" (16 `inkMuted`) + last result "ผลล่าสุด 10:58 · เดินปกติ" (16/600).
+  - Not walking: 56 circle `#E9EEF0` with `circle-pause` 28 `#55666E` + "ยังไม่มีผลที่ชัดเจน" (22/700) + "เดินต่อเนื่องสักครู่ ระบบจะแสดงผลเมื่อมั่นใจพอ" (16 `inkMuted`; S14 wording) + last result "ผลล่าสุด 10:58 · เดินปกติ" (16/600).
   - Footer (padding-top 12, `divider` top border): "ท่าเดินใช้ประกอบคำแนะนำเท่านั้น ไม่ได้ใช้ตัดสินว่าเท้าปลอดภัยหรือไม่" (16 `inkMuted`; FLUTTER-PLAN rule 11).
 - **Class names** (Model A): `normal` "เดินปกติ" ("เดินตามธรรมชาติ"), `toe_walking` "เดินเขย่งปลายเท้า" ("ส้นเท้าแตะพื้นน้อยหรือไม่แตะ"), `antalgic` "เดินกะเผลก", `heel_walking` "เดินลงส้นเท้า", `rotated_foot` "เดินบิดปลายเท้า". Descriptions for the last three are not on the boards (§14).
 - **Balance card**: title "การลงน้ำหนักซ้าย–ขวา" ("การลงน้ำหนักซ้าย–ขวา ขณะยืน" when not walking) → "{L} : {R}" (36/700) → bar 12 tall, radius 6: `accentLight` track, left share `primary` growing from the left, 2×18 centre tick `ink` → "ซ้าย" / "ขวา" under the ends → note 16/600, e.g. "ซ้ายและขวาพอ ๆ กัน", "ลงน้ำหนักเท้าซ้ายมากกว่าเล็กน้อย". The board has no warning version of this card (proposed in §14).
@@ -443,7 +445,7 @@ User decisions 2026-10-25 and the defaults approved with the plan; report 034.
 - **Confidence:** 2 segments "ปานกลาง" from `minConfidence`, 3 segments "สูง" from `model.highConfidence` (0.85, a new key).
 - **"ตอนนี้":** "กำลังเดิน" while either usable foot is walking (as above; it starts at the first walking step and lasts up to `steps.maxStanceMs` after the last); "ยืนหรือนั่งอยู่" otherwise; "—" in `inkMuted` when no foot is usable.
 - **"ก้าววันนี้":** both feet's walking steps (the engine's step detector) added together, stored in `daily_summary.steps` at most every 30 s, on a day change and on stop, and carried over a restart. It still shows today's number with no insole connected.
-- **No result now:** walking but too few steps yet uses the not-walking layout ("ยังไม่มีผลตอนนี้"). "ผลล่าสุด HH:mm · {ท่า}" shows the newest earlier result of this run (memory only) and is hidden when there is none, and while a foot is not usable (no data shows no data; user decision 2026-10-25).
+- **No result now:** too few steps yet, or a model below `minConfidence` with no rule result, uses the not-walking layout ("ยังไม่มีผลที่ชัดเจน", S14). "ผลล่าสุด HH:mm · {ท่า}" shows the newest earlier result of this run (memory only) and is hidden when there is none, and while a foot is not usable (no data shows no data; user decision 2026-10-25).
 - **No data or one foot missing** (rule 4): the estimate card uses the not-walking layout with `bluetooth-off`, "ยังไม่มีข้อมูล" / "ต้องเชื่อมต่อแผ่นรองเท้าทั้งสองข้างก่อน" (draft) and "เชื่อมต่อแผ่นรองเท้า"; the balance card shows "—" with "ต้องเชื่อมต่อทั้งสองข้าง".
 - **Balance card:** the same share, note and deadband as Home's balance card (Home's view model), so the two screens always agree. While `ASYMMETRY_PEAK` holds, the number and note are `#5E3E00` with `triangle-alert` (§14 default, now built). The bar grows from 50 : 50 each time the bottom-bar tab or the sub-tab opens.
 - **Details:** while walking (as above), "ความไม่สมดุลของแรงกด (PAI)" is the engine's latest step-pair PAI (what `ASYMMETRY_PEAK` compares), with "(เฝ้าระวังเมื่อเกิน {asymmetry.peakPct}%)". "ความไม่สมดุลของแรงกดสะสม" is the PTI asymmetry (DATA-CONTRACT §8 addendum, display only) with "(ค่าอ้างอิง {asymmetry.ptiPct}% · ยังไม่ใช้แจ้งเตือน)" (draft; the board's "(เฝ้าระวังเมื่อเกิน 20%)" would promise an alert that does not exist). Otherwise the details show "ความไม่สมดุลของแรงกดขณะยืน" instead (user decision 2026-10-25): the PAI formula on the two feet's mean loads over Home's 10 s balance window. The CoP's "ซ้าย"/"ขวา" labels stay as built (user decision). Window and stride come from `model_input.json`. A two-foot figure with a foot missing reads "— (ต้องเชื่อมต่อทั้งสองข้าง)".
@@ -629,7 +631,7 @@ Reference boards: HomeDMotion, AlertsDMotion, FeetDMotion, ConnectDMotion, Check
 | `value` | 400 ms, same curve as `enter` | `Cubic(0.33, 1.0, 0.68, 1.0)` | Numbers counting, bars, chart draw-in, photo fly |
 | `stagger` | 40 ms per item | — | Entrance of cards and list items (rise 12 px + fade, `enter`) |
 | `pop` | 300 ms, cubic-bezier(0.34, 1.3, 0.64, 1) | `Cubic(0.34, 1.3, 0.64, 1.0)` | Badge count, connected disc (scale 0.6 → 1, slight overshoot) |
-| `pulse` | Every 1.6 s; the ring grows for 1.4 s with the `enter` curve | — | "High" dots, scanning ripple |
+| `pulse` | Every 1.6 s; the ring grows for 1.4 s with the `enter` curve | — | The ringed site of an active pressure alert (S14; before: every "high" dot), scanning ripple |
 | `wiggle` | −14°, 12°, −8°, 6°, 0°, 110 ms per step, ease-in-out | `Curves.easeInOut` | Bell on a new alert (pivot at 50 % width, 15 % height) |
 | `chevron` | 200 ms, ease | `Curves.ease` | Details-expander chevron |
 | `press` | 150 ms, ease | `Curves.ease` | Self-timer button ring |
@@ -660,7 +662,7 @@ Everything jumps to its end state. "High" dots show a still ring (radius + 5, op
 - Text is 16 or larger (the badge count, 14, is the only exception) and survives large system text without clipping.
 - Touch targets ≥ 48 × 48 (rows 72, buttons 56, capture controls 64 and 80).
 - Every icon-only control has a TalkBack label (e.g. "ตั้งค่า", "กลับ", "ถ่ายรูป"); the Alerts tab label carries the unread count (§4).
-- Foot maps, charts, capture slots and history days have TalkBack descriptions, e.g. "เท้าซ้าย ปลายเท้ารับน้ำหนักมาก".
+- Foot maps, charts, capture slots and history days have TalkBack descriptions, e.g. "เท้าซ้าย ปลายเท้ารับน้ำหนักมากกว่าจุดอื่น".
 - Temperature maps (S8D-2, draft) name the warmer sites: "เท้าขวา กลางส้นเท้า และขอบเท้าด้านนอกอุ่นกว่าเท้าซ้าย" (names joined as "A", "A และB", "A B และC"); "เท้าซ้าย ไม่มีจุดที่อุ่นกว่าเท้าขวา" when only the other foot has warmer sites; "เท้าซ้าย ใกล้เคียงกับเท้าขวาทุกจุดที่วัดได้" when no site has a warmer foot; each with " ยังวัดไม่ได้ {n} จุด" added when some sites cannot be compared; "เท้าซ้าย ยังวัดความอุ่นไม่ได้" when none can. On the alert detail the other foot reads "เท้าซ้าย จุดวัดความอุ่นทั้ง {n} จุด" (6). Each Temperature top-3 row is one item, its number read as "{x.x} องศา". The chart's end label is part of the chart's one summary (§8.4), not a separate item.
 - Roles: sub-tabs are tabs; the view picker, answers and text-size options are radio groups; switches expose on/off; the details expander exposes expanded/collapsed; the connecting bar is a progress bar.
 - Live regions: Home status card, Alerts unread line, My feet banner and connection foot cards (polite); capture counter (polite) and countdown (assertive).

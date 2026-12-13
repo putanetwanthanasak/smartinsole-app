@@ -6,7 +6,8 @@ import 'package:smartinsole/device/device_manager.dart';
 import 'package:smartinsole/rules/alert_code.dart';
 import 'package:smartinsole/rules/alert_engine.dart';
 import 'package:smartinsole/rules/patient_status.dart';
-import 'package:smartinsole/rules/pressure_level.dart';
+import 'package:smartinsole/text/thai_break.dart';
+import 'package:smartinsole/ui/pressure_share.dart';
 import 'package:smartinsole/ui/screens/home/home_copy.dart';
 import 'package:smartinsole/ui/screens/home/home_model.dart';
 
@@ -49,13 +50,15 @@ void main() {
         channelPeaks: const {},
         meanLoads: const {},
       );
-      expect(v.leftMap.levels![1], PressureLevel.high);
-      expect(mapCaption(v.leftMap, v.rightMap), (
-        'ปลายเท้าซ้ายรับน้ำหนักมาก',
-        true,
-      ));
-      expect(mapLabel(v.leftMap), 'เท้าซ้าย ปลายเท้ารับน้ำหนักมาก');
-      expect(mapLabel(v.rightMap), 'เท้าขวา แรงกดกระจายดี');
+      // 240 of 290 kPa on one zone: most of the foot's load, and still no
+      // warning, because no pressure alert holds (S14).
+      expect(v.leftMap.levels![1], ShareLevel.high);
+      expect(v.leftMap.alertChannel, isNull);
+      final (caption, warning) = mapCaption(v.leftMap, v.rightMap);
+      expect(withoutJoiners(caption), 'ยังไม่มีการเตือนเรื่องแรงกด');
+      expect(warning, isFalse);
+      expect(mapLabel(v.leftMap), 'เท้าซ้าย ปลายเท้ารับน้ำหนักมากกว่าจุดอื่น');
+      expect(mapLabel(v.rightMap), 'เท้าขวา ทุกจุดรับน้ำหนักน้อย');
     });
   });
 

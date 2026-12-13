@@ -8,11 +8,12 @@ import '../../../device/rolling_peaks.dart';
 import '../../../rules/alert_code.dart';
 import '../../../rules/alert_copy.dart';
 import '../../../rules/patient_status.dart';
-import '../../../rules/pressure_level.dart';
 import '../../../text/thai_break.dart';
 import '../../clock.dart';
+import '../../pressure_share.dart';
 import '../../widgets/details_expander.dart';
 import '../../widgets/temp_site_map.dart' show TempSiteMark;
+import '../home/home_copy.dart' show noPressureAlert;
 import 'my_feet_model.dart';
 
 // My feet copy (DESIGN-SPEC §8). Banner titles and lines from the boards
@@ -32,7 +33,7 @@ class BannerView {
   const BannerView({
     required this.level,
     required this.title,
-    required this.line,
+    this.line,
     this.linkCode,
     this.linkSide,
     this.linkChannel,
@@ -41,7 +42,9 @@ class BannerView {
 
   final PatientLevel level;
   final String title;
-  final String line;
+
+  /// Null: the title says it all (the Pressure tab with no alert, S14).
+  final String? line;
   final AlertCode? linkCode;
   final FootSide? linkSide;
   final int? linkChannel;
@@ -127,22 +130,37 @@ BannerView pressureBanner(PressureTabView v) {
   return safePressureBanner;
 }
 
-/// The Safe banner of the Pressure tab. S10b (BACKLOG 82): "เกินไป" and
-/// "ทั้งสองข้าง" stay on one line.
+/// The Pressure tab with no pressure alert (S14, user wording): the title
+/// only. It does not say the 200 kPa alert is for walking only, because a
+/// foot whose motion sensor reads all zero always counts as walking.
 final safePressureBanner = BannerView(
   level: PatientLevel.safe,
-  title: 'แรงกดกระจายดี${keepTogether('ทั้งสองข้าง')}',
-  line:
-      'ยังไม่มีจุดใดรับ${keepTogether('น้ำหนัก')}มาก${keepTogether('เกินไป')}',
+  title: noPressureAlert,
 );
+
+/// The kPa table's heading and its caution (S14): the insoles have no
+/// calibration good enough to read these as true pressures.
+const kpaTableTitle = 'แรงกดตอนนี้ (kPa โดยประมาณ)';
+const kpaTableNote = 'ยังไม่ได้สอบเทียบ ตัวเลขอาจคลาดเคลื่อนมาก';
 
 /// One row of "จุดที่รับน้ำหนักมากที่สุดตอนนี้".
 @immutable
 class ZoneRow {
-  const ZoneRow({required this.channel, required this.level, this.side});
+  const ZoneRow({
+    required this.channel,
+    required this.level,
+    this.side,
+    this.alerting = false,
+  });
 
   final int channel;
-  final PressureLevel level;
+  final ShareLevel level;
+
+  /// The active pressure alert is about this zone of [side].
+  final bool alerting;
+
+  /// "กำลังเตือน", or the level word.
+  String get word => alerting ? 'กำลังเตือน' : level.th;
 
   /// The foot, or null for "ทั้งสองข้าง".
   final FootSide? side;
@@ -155,37 +173,52 @@ class ZoneRow {
       other is ZoneRow &&
       other.channel == channel &&
       other.level == level &&
-      other.side == side;
+      other.side == side &&
+      other.alerting == alerting;
 
   @override
-  int get hashCode => Object.hash(channel, level, side);
+  int get hashCode => Object.hash(channel, level, side, alerting);
 }
 
 /// How many zones the list names (§8.1: "the top 3 zones").
 const topZoneCount = 3;
 
-/// The most loaded zones of both feet: ranked by the higher kPa of the two
-/// feet; "ทั้งสองข้าง" when both feet's zone is at the same level.
+/// The zones that carry the most of their foot's load: ranked by the higher
+/// share of the two feet (S14); "ทั้งสองข้าง" when both feet's zone is at
+/// the same level. The zone of an active pressure alert comes first, on its
+/// own foot, so the list and the banner name the same place.
 List<ZoneRow> topZones(PressureTabView v) {
   final rows = <(int, ZoneRow)>[];
   final feet = [v.left, v.right].where((f) => f.usable).toList();
   if (feet.isEmpty) return const [];
+  ZoneRow? alert;
+  for (final f in feet) {
+    final c = f.map.alertChannel;
+    if (c == null) continue;
+    alert = ZoneRow(
+      channel: c,
+      level: f.map.levels![c],
+      side: f.side,
+      alerting: true,
+    );
+  }
   for (var c = 0; c < footLayout.zones.length; c++) {
+    if (c == alert?.channel) continue;
     PressureFootView? best;
     for (final f in feet) {
-      if (best == null || f.kpa![c] > best.kpa![c]) best = f;
+      if (best == null || f.sharePct![c] > best.sharePct![c]) best = f;
     }
     final level = best!.map.levels![c];
     final same =
         feet.length == 2 && feet.every((f) => f.map.levels![c] == level);
     rows.add((
-      best.kpa![c],
+      best.sharePct![c],
       ZoneRow(channel: c, level: level, side: same ? null : best.side),
     ));
   }
   // Stable: equal loads keep the board's zone order.
   rows.sort((a, b) => b.$1.compareTo(a.$1));
-  return [for (final r in rows.take(topZoneCount)) r.$2];
+  return [?alert, for (final r in rows) r.$2].take(topZoneCount).toList();
 }
 
 /// "ซ้าย 132 · ขวา 126 kPa"; with [each], the unit follows each number

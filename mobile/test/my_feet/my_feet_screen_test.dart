@@ -74,14 +74,21 @@ void main() {
     ) async {
       await pumpMyFeet(tester, MockPreset.safe);
       expect(
-        _inBanner(findPlainText('แรงกดกระจายดีทั้งสองข้าง')),
+        _inBanner(findPlainText('ยังไม่มีการเตือนเรื่องแรงกด')),
         findsOneWidget,
       );
       expect(byKey('feet-map-left'), findsOneWidget);
       expect(byKey('feet-map-right'), findsOneWidget);
-      expect(findPlainText('ทั้งสองข้าง'), findsNWidgets(3));
+      // The third zone sits at the 20 % stop, where the feet may differ.
+      expect(findPlainText('ทั้งสองข้าง'), findsAtLeastNWidgets(2));
+      expect(findPlainText('กำลังเตือน'), findsNothing);
       await openDetails(tester);
       expect(byKey('kpa-table'), findsOneWidget);
+      expect(find.text('แรงกดตอนนี้ (kPa โดยประมาณ)'), findsOneWidget);
+      expect(
+        find.text('ยังไม่ได้สอบเทียบ ตัวเลขอาจคลาดเคลื่อนมาก'),
+        findsOneWidget,
+      );
       expect(find.textContaining('kPa·s'), findsWidgets);
       await unmount(tester);
     });
@@ -94,6 +101,8 @@ void main() {
       expect(banner.level.name, 'careful');
       expect(_inBanner(findPlainText('ดูสิ่งที่ควรทำ')), findsOneWidget);
       expect(byKey('banner-connect'), findsNothing);
+      // The list and the banner name the same place (S14).
+      expect(findPlainText('กำลังเตือน'), findsOneWidget);
       await unmount(tester);
     });
 

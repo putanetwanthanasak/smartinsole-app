@@ -8,15 +8,15 @@ import '../../../config/thresholds.dart';
 import '../../../rules/alert_code.dart';
 import '../../../rules/alert_copy.dart';
 import '../../../text/thai_break.dart';
-import '../foot_check/foot_check_copy.dart';
 import '../../../rules/gait_note.dart';
-import '../../../rules/pressure_level.dart';
 import '../../../storage/models.dart';
 import '../../clock.dart';
+import '../../pressure_share.dart';
 import '../../shell/app_shell.dart';
 import '../../theme/colors.dart';
 import '../../widgets/details_expander.dart';
 import '../../widgets/temp_site_map.dart' show TempSiteMark;
+import '../foot_check/foot_check_copy.dart';
 import '../home/home_copy.dart';
 import '../home/home_model.dart' show FootMapView;
 
@@ -299,7 +299,7 @@ class PressureMapView {
 
   /// Per foot: a level per channel (a null entry: not recorded), or null
   /// when that foot gave no data then.
-  final Map<FootSide, List<PressureLevel?>?> levels;
+  final Map<FootSide, List<ShareLevel?>?> levels;
   final String caption;
   final Map<FootSide, String> labels;
 
@@ -308,7 +308,7 @@ class PressureMapView {
   final bool recorded;
 }
 
-PressureMapView? pressureMapOf(StoredAlert a, Thresholds t) {
+PressureMapView? pressureMapOf(StoredAlert a) {
   final code = a.kind.code;
   final side = a.side;
   final channel = channelOf(a.zone);
@@ -325,24 +325,34 @@ PressureMapView? pressureMapOf(StoredAlert a, Thresholds t) {
   final caption = 'จุดที่มีวงล้อม: $zone${sideTh(side)}';
   final map = a.details?['map'];
   if (map is Map) {
-    final levels = <FootSide, List<PressureLevel?>?>{};
+    final levels = <FootSide, List<ShareLevel?>?>{};
     final labels = <FootSide, String>{};
     for (final f in FootSide.values) {
       final foot = map[f.name];
-      final names = foot is Map ? foot['levels'] : null;
-      final kpa = foot is Map ? foot['kpa'] : null;
-      // Shown over the current 6 zones: a map stored by a v1.6 build (8
-      // entries) keeps its retired zones 6–7 in storage, not on the map.
-      final list = names is List
-          ? [
-              for (var c = 0; c < footLayout.zones.length; c++)
-                c < names.length ? _levelNamed(names[c]) : null,
-            ]
+      final stored = foot is Map ? foot['kpa'] : null;
+      final kpa = stored is List
+          ? [for (final k in stored) (k as num?)?.toDouble()]
           : null;
+      // The colours come from the stored kPa, as each zone's share of that
+      // foot's load (S14): the `levels` stored beside it are the kPa levels
+      // of the alert rules, kept but not drawn. Shown over the current 6
+      // zones: a map stored by a v1.6 build (8 entries) keeps its retired
+      // zones 6–7 in storage and in the foot's sum, not on the map.
+      final shares = kpa == null
+          ? null
+          : loadShares([for (final k in kpa) k ?? 0]);
+      final list = kpa == null
+          ? null
+          : [
+              for (var c = 0; c < footLayout.zones.length; c++)
+                c < kpa.length && kpa[c] != null
+                    ? shareLevel(shares![c])
+                    : null,
+            ];
       levels[f] = list;
       labels[f] = f == side
           ? triggerLabel
-          : mapLabel(_footMapView(f, list, kpa is List ? kpa : null));
+          : mapLabel(_footMapView(f, list, kpa));
     }
     return PressureMapView(
       side: side,
@@ -353,23 +363,14 @@ PressureMapView? pressureMapOf(StoredAlert a, Thresholds t) {
       recorded: true,
     );
   }
-  // Fallback: only the triggering zone. PEAK's value is kPa, so it has a
-  // level; PTI (kPa·s) and LOAD_CONCENTRATION (%) do not, and no level is
-  // claimed for them.
-  final value = a.measuredValue;
-  final level =
-      code == AlertCode.pressurePeak || code == AlertCode.pressureWatch
-      ? (value == null ? null : pressureLevel(value, t))
-      : null;
+  // An alert without a stored map: only the ring. One zone's value says
+  // nothing about its share of the foot's load, so no level is claimed.
   final n = footLayout.zones.length;
   return PressureMapView(
     side: side,
     channel: channel,
     levels: {
-      for (final f in FootSide.values)
-        f: [
-          for (var c = 0; c < n; c++) f == side && c == channel ? level : null,
-        ],
+      for (final f in FootSide.values) f: [for (var c = 0; c < n; c++) null],
     },
     caption: caption,
     labels: {
@@ -380,30 +381,22 @@ PressureMapView? pressureMapOf(StoredAlert a, Thresholds t) {
   );
 }
 
-PressureLevel? _levelNamed(Object? name) {
-  for (final l in PressureLevel.values) {
-    if (l.name == name) return l;
-  }
-  return null;
-}
-
 /// Home's map view of a stored foot, so the label reads as Home's would.
 FootMapView _footMapView(
   FootSide side,
-  List<PressureLevel?>? levels,
-  List<Object?>? kpa,
+  List<ShareLevel?>? levels,
+  List<double?>? kpa,
 ) {
   if (levels == null || levels.every((l) => l == null)) {
     return FootMapView(side: side);
   }
   // A null zone in a stored map is one it did not record; it never makes
   // the foot "no data".
-  final l = [for (final x in levels) x ?? PressureLevel.low];
-  double k(int c) =>
-      kpa != null && c < kpa.length ? (kpa[c] as num).toDouble() : 0;
+  final l = [for (final x in levels) x ?? ShareLevel.low];
+  double k(int c) => kpa != null && c < kpa.length ? kpa[c] ?? 0 : 0;
   int? top;
   for (var c = 0; c < l.length; c++) {
-    if (l[c] == PressureLevel.low) continue;
+    if (l[c] == ShareLevel.low) continue;
     if (top == null ||
         l[c].index > l[top].index ||
         (l[c] == l[top] && k(c) > k(top))) {

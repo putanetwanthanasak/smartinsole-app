@@ -2,7 +2,7 @@ import 'package:flutter_test/flutter_test.dart' hide expect;
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:smartinsole/ble/packets.dart';
 import 'package:smartinsole/rules/patient_status.dart';
-import 'package:smartinsole/rules/pressure_level.dart';
+import 'package:smartinsole/ui/pressure_share.dart';
 import 'package:smartinsole/storage/models.dart';
 import 'package:smartinsole/ui/screens/alerts/alert_view.dart';
 import 'package:smartinsole/ui/shell/app_shell.dart';
@@ -432,7 +432,7 @@ void main() {
     test('pressure from a v1.6 build at a retired zone: no map, the copy '
         'names its region', () {
       final a = alert(AlertKind.pressurePeak, zone: 'lateralHeel', value: 236);
-      expect(pressureMapOf(a, testThresholds), isNull);
+      expect(pressureMapOf(a), isNull);
       expect(copyOf(a).title, startsWith('ส้นเท้า'));
       expect(copyOf(a).detail, startsWith('ส้นเท้าด้านนอก'));
     });
@@ -475,13 +475,12 @@ void main() {
             },
           },
         ),
-        testThresholds,
       )!;
       expect(v.recorded, isTrue);
       expect(v.channel, 1);
       // Stored by a v1.6 build (8 zones): shown over the current 6.
       expect(v.levels[FootSide.left], hasLength(6));
-      expect(v.levels[FootSide.left]![1], PressureLevel.high);
+      expect(v.levels[FootSide.left]![1], ShareLevel.high);
       expect(v.levels[FootSide.right], isNull);
       expect(v.caption, 'จุดที่มีวงล้อม: โคนนิ้วหัวแม่เท้าซ้าย');
       expect(
@@ -509,50 +508,35 @@ void main() {
             },
           },
         ),
-        testThresholds,
       )!;
       expect(v.recorded, isTrue);
       expect(v.levels[FootSide.left], hasLength(6));
-      expect(v.levels[FootSide.left]![1], PressureLevel.high);
+      expect(v.levels[FootSide.left]![1], ShareLevel.high);
       expect(v.levels[FootSide.left], everyElement(isNotNull));
+      // From the stored kPa, not the stored kPa levels (S14): 110 of 240 kPa
+      // is 46 % of the foot, where `levels` says medium.
+      expect(v.levels[FootSide.right]![5], ShareLevel.high);
       expect(v.levels[FootSide.right], everyElement(isNotNull));
-      expect(v.labels[FootSide.right], 'เท้าขวา ส้นเท้ารับน้ำหนักปานกลาง');
+      expect(
+        v.labels[FootSide.right],
+        'เท้าขวา ส้นเท้ารับน้ำหนักมากกว่าจุดอื่น',
+      );
     });
 
-    test('older PEAK without a map: only the ringed zone has a level', () {
-      final v = pressureMapOf(
-        alert(AlertKind.pressurePeak, zone: 'heel', value: 236),
-        testThresholds,
-      )!;
-      expect(v.recorded, isFalse);
-      expect(v.levels[FootSide.left], [
-        null,
-        null,
-        null,
-        null,
-        null,
-        PressureLevel.high,
-      ]);
-      expect(v.levels[FootSide.right], List.filled(6, null));
-      expect(v.labels[FootSide.right], 'เท้าขวา');
-    });
-
-    test('older PTI / LOAD_CONCENTRATION without a map claim no level', () {
-      for (final kind in [AlertKind.pressurePti, AlertKind.loadConcentration]) {
-        final v = pressureMapOf(
-          alert(kind, zone: 'heel', value: 92),
-          testThresholds,
-        )!;
+    test('an older alert without a map claims no level, only the ring', () {
+      for (final kind in [
+        AlertKind.pressurePeak,
+        AlertKind.pressurePti,
+        AlertKind.loadConcentration,
+      ]) {
+        final v = pressureMapOf(alert(kind, zone: 'heel', value: 92))!;
         expect(v.levels[FootSide.left], List.filled(6, null));
         expect(v.channel, 5);
       }
     });
 
     test('no map for temperature or device codes', () {
-      expect(
-        pressureMapOf(alert(AlertKind.deviceLost), testThresholds),
-        isNull,
-      );
+      expect(pressureMapOf(alert(AlertKind.deviceLost)), isNull);
       expect(tempMapOf(alert(AlertKind.pressurePeak, zone: 'heel')), isNull);
     });
   });

@@ -2280,3 +2280,20 @@ with both feet loaded therefore gets a gait label, though training saw
 only walking trials. The Gait tab is advice only and never a risk level
 (rule 11). Options after the study: a walking test that works on these
 insoles, or an "unknown" output trained on standing windows.
+
+## 101. An all-zero IMU counts as walking **(S14, report 052)** — OPEN — thesis limitation, no change planned
+
+The walking gate of `PRESSURE_PEAK` is the mean of | |a| − 1 g | (contract
+§8.3.2). A foot whose IMU reads all zero gives 1 g, far above the limit,
+so it always counts as walking, and the 200 kPa alert can fire while the
+person stands. S14 changed no rule; it only removed a planned banner line
+that would have been untrue for these feet.
+
+## 102. The insoles' kPa is not calibrated **(S14, report 052)** — OPEN — hardware, needs insole calibration
+
+The load on one foot often never falls to `steps.contactKpa` (10 kPa)
+during walking. This one cause made the old kPa-coloured map red and
+keeps the step detector, and with it the rule-based gait result, from
+counting steps (see 96). The share colours hide only the first effect. A
+share still depends on the sites being comparable with each other, so a
+site that reads too high also takes too large a share.

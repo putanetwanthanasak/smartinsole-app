@@ -5,7 +5,7 @@ import 'package:smartinsole/config/foot_layout.dart';
 import 'package:smartinsole/rules/alert_code.dart';
 import 'package:smartinsole/rules/alert_copy.dart';
 import 'package:smartinsole/rules/patient_status.dart';
-import 'package:smartinsole/rules/pressure_level.dart';
+import 'package:smartinsole/ui/pressure_share.dart';
 import 'package:smartinsole/ui/screens/home/home_model.dart';
 import 'package:smartinsole/ui/screens/my_feet/my_feet_copy.dart';
 import 'package:smartinsole/ui/widgets/temp_site_map.dart' show TempSiteMark;
@@ -14,20 +14,24 @@ import 'package:smartinsole/ui/screens/my_feet/my_feet_model.dart';
 import '../helpers/pump_app.dart' show testThresholds;
 import '../helpers/plain_text.dart';
 
-const _low = PressureLevel.low;
-const _mid = PressureLevel.medium;
-const _high = PressureLevel.high;
+const _low = ShareLevel.low;
+const _mid = ShareLevel.medium;
+const _high = ShareLevel.high;
 
 PressureFootView _foot(
   FootSide side,
   List<int> kpa,
-  List<PressureLevel> levels, {
+  List<ShareLevel> levels, {
   int? peak,
   int? pti,
   int? conc,
+  int? alert,
 }) => PressureFootView(
-  map: FootMapView(side: side, levels: levels),
+  map: FootMapView(side: side, levels: levels, alertChannel: alert),
   kpa: kpa,
+  sharePct: [
+    for (final s in loadShares([for (final k in kpa) k.toDouble()])) s.round(),
+  ],
   walkingPeakKpa: peak,
   ptiKpaS: pti,
   concentrationPct: conc,
@@ -127,7 +131,8 @@ void main() {
       );
       final b = pressureBanner(v);
       expect(b.level, PatientLevel.safe);
-      expect(b.title, 'แรงกดกระจายดีทั้งสองข้าง');
+      expect(b.title, 'ยังไม่มีการเตือนเรื่องแรงกด');
+      expect(b.line, isNull, reason: 'title only (S14)');
       expect(b.linkCode, isNull);
       expect(b.connect, isFalse);
     });
@@ -186,7 +191,7 @@ void main() {
   });
 
   group('top zones', () {
-    test('ranked by the higher kPa; both sides when the level matches', () {
+    test('ranked by the higher share; both sides when the level matches', () {
       final v = PressureTabView(
         left: _foot(
           FootSide.left,
@@ -203,6 +208,43 @@ void main() {
       expect(rows[1].channel, 5);
       expect(rows[1].sideText, 'ทั้งสองข้าง');
       expect(rows[2].channel, 2);
+    });
+
+    test("ranked by the share of the zone's own foot, not by kPa", () {
+      final rows = topZones(
+        PressureTabView(
+          // 100 of 400 kPa: 25 %.
+          left: _foot(
+            FootSide.left,
+            [60, 60, 60, 60, 60, 100],
+            [_low, _low, _low, _low, _low, _mid],
+          ),
+          // 50 of 100 kPa: half of this foot.
+          right: _foot(
+            FootSide.right,
+            [50, 10, 10, 10, 10, 10],
+            [_high, _low, _low, _low, _low, _low],
+          ),
+        ),
+      );
+      expect(rows.first.channel, 0);
+      expect(rows.first.side, FootSide.right);
+      expect(rows.first.word, 'มากกว่าจุดอื่น');
+      expect(rows[1].channel, 5);
+    });
+
+    test('the alerting zone comes first, on its foot, once', () {
+      final rows = topZones(
+        PressureTabView(
+          left: _foot(FootSide.left, _flat, _lows),
+          right: _foot(FootSide.right, _flat, _lows, alert: 4),
+        ),
+      );
+      expect(rows, hasLength(topZoneCount));
+      expect(rows.first.channel, 4);
+      expect(rows.first.side, FootSide.right);
+      expect(rows.first.word, 'กำลังเตือน');
+      expect(rows.skip(1).any((r) => r.alerting || r.channel == 4), isFalse);
     });
 
     test('one foot: its side is named; none: empty', () {

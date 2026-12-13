@@ -47,10 +47,13 @@ String confidenceWord(GaitEstimateView e) => e.high ? 'สูง' : 'ปาน�
 /// (results below `minConfidence` are never shown).
 int confidenceFilled(GaitEstimateView e) => e.high ? 3 : 2;
 
-const noResultTitle = 'ยังไม่มีผลตอนนี้';
-const noResultLine = 'ระบบจะประเมินท่าเดินเมื่อคุณเดินต่อเนื่องสักครู่';
+/// No current result (S14 wording). One text for both reasons, so it is
+/// true for each: not walking long enough, and a model below
+/// `minConfidence` while the rules have no steps to judge.
+const noResultTitle = 'ยังไม่มีผลที่ชัดเจน';
+final noResultLine =
+    'เดินต่อเนื่องสักครู่ ระบบจะแสดงผล${keepTogether('เมื่อมั่นใจพอ')}';
 
-/// S8A draft: the estimate card while a foot is missing (rule 4).
 /// S13: the model would have run, but a foot has more invalid sensors
 /// than training allowed (DESIGN-SPEC §8.3 copy row, S13 draft).
 const notEnoughSensorsTitle = 'เซนเซอร์ใช้งานได้ไม่พอ';
@@ -58,6 +61,7 @@ final notEnoughSensorsLine =
     'บางจุดของแผ่นรองเท้า${keepTogether('อ่านค่าไม่ได้')} '
     'จึงยังไม่ประเมิน${keepTogether('ท่าเดิน')} · Not enough sensors';
 
+/// S8A draft: the estimate card while a foot is missing (rule 4).
 const noDataTitle = 'ยังไม่มีข้อมูล';
 const noDataLine = 'ต้องเชื่อมต่อแผ่นรองเท้าทั้งสองข้างก่อน';
 

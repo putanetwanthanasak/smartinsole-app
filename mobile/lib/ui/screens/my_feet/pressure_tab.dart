@@ -6,7 +6,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../config/foot_layout.dart';
 import '../../../config/thresholds.dart';
 import '../../../rules/alert_copy.dart' show sideTh;
-import '../../../rules/pressure_level.dart';
 import '../../theme/colors.dart';
 import '../../theme/dimens.dart';
 import '../../theme/typography.dart';
@@ -132,6 +131,7 @@ class _LabelledFoot extends StatelessWidget {
           key: ValueKey('feet-map-${map.side.name}'),
           side: map.side,
           levels: map.levels,
+          ringChannel: map.alertChannel,
           semanticLabel: mapLabel(map),
           width: Dimens.feetFootWidth,
           height: Dimens.feetFootHeight,
@@ -150,8 +150,8 @@ class _LabelledFoot extends StatelessWidget {
 }
 
 /// One row of "จุดที่รับน้ำหนักมากที่สุดตอนนี้": dot (level radius × 1.12),
-/// zone over side, level word ("มาก" in the Be-careful text colour with
-/// `triangle-alert` 18).
+/// zone over side, level word. The zone of an active pressure alert reads
+/// "กำลังเตือน" in the Be-careful text colour with `triangle-alert` 18.
 class _ZoneRowTile extends StatelessWidget {
   const _ZoneRowTile({required this.row});
 
@@ -161,10 +161,9 @@ class _ZoneRowTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final style = dotStyleOf(row.level);
     final d = style.radius * Dimens.zoneRowDotScale * 2;
-    final high = row.level == PressureLevel.high;
     final levelStyle = AppText.labelStrong.copyWith(
       fontWeight: FontWeight.w700,
-      color: high ? StatusColors.careful.text : AppColors.ink,
+      color: row.alerting ? StatusColors.careful.text : AppColors.ink,
     );
     return MergeSemantics(
       child: Container(
@@ -200,7 +199,7 @@ class _ZoneRowTile extends StatelessWidget {
               ),
             ),
             const SizedBox(width: Dimens.tightGap),
-            if (high) ...[
+            if (row.alerting) ...[
               Icon(
                 LucideIcons.triangle_alert,
                 size: Dimens.tagIcon,
@@ -208,7 +207,7 @@ class _ZoneRowTile extends StatelessWidget {
               ),
               const SizedBox(width: Dimens.textGap),
             ],
-            Text(row.level.th, style: levelStyle),
+            Text(row.word, style: levelStyle),
           ],
         ),
       ),
@@ -231,7 +230,7 @@ class _Details extends ConsumerWidget {
   }
 }
 
-/// "แรงกดตอนนี้ (kPa)": zones down, "ซ้าย" / "ขวา" across, numbers
+/// "แรงกดตอนนี้ (kPa โดยประมาณ)" and the not-calibrated line (S14): zones down, "ซ้าย" / "ขวา" across, numbers
 /// right-aligned in 64 px columns with tabular figures (§8.1).
 class _KpaTable extends StatelessWidget {
   const _KpaTable({required this.left, required this.right});
@@ -280,7 +279,8 @@ class _KpaTable extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           const SizedBox(height: Dimens.detailRowPaddingV),
-          Text('แรงกดตอนนี้ (kPa)', style: AppText.secondary),
+          Text(kpaTableTitle, style: AppText.secondary),
+          Text(kpaTableNote, style: AppText.secondary),
           row('จุด', 'ซ้าย', 'ขวา', header: true),
           for (var c = 0; c < footLayout.zones.length; c++)
             row(footLayout.zones[c].nameTh, at(left, c), at(right, c)),

@@ -365,6 +365,7 @@ class _LabelledFoot extends StatelessWidget {
           key: ValueKey('map-${map.side.name}'),
           side: map.side,
           levels: map.levels,
+          ringChannel: map.alertChannel,
           semanticLabel: mapLabel(map),
           width: Dimens.homeFootWidth,
           height: Dimens.homeFootHeight,
@@ -382,7 +383,7 @@ class _LabelledFoot extends StatelessWidget {
 }
 
 /// One-line caption: `ink`, or the Be-careful text colour with a warning
-/// icon when a zone is high.
+/// icon while a pressure alert holds.
 class _Caption extends StatelessWidget {
   const _Caption({required this.text, required this.warning});
 

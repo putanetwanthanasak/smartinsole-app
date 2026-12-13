@@ -5,16 +5,16 @@ import 'package:flutter/material.dart';
 
 import '../../ble/packets.dart';
 import '../../config/foot_layout.dart';
-import '../../rules/pressure_level.dart';
 import '../motion.dart';
+import '../pressure_share.dart';
 import '../theme/colors.dart';
 import '../theme/dimens.dart';
 
-/// The dot style of a pressure level, or the no-data style.
-FootDotStyle dotStyleOf(PressureLevel? level) => switch (level) {
-  PressureLevel.low => FootDotColors.low,
-  PressureLevel.medium => FootDotColors.medium,
-  PressureLevel.high => FootDotColors.high,
+/// The dot style of a load-share level, or the no-data style.
+FootDotStyle dotStyleOf(ShareLevel? level) => switch (level) {
+  ShareLevel.low => FootDotColors.low,
+  ShareLevel.medium => FootDotColors.medium,
+  ShareLevel.high => FootDotColors.high,
   null => FootDotColors.noData,
 };
 
@@ -22,9 +22,9 @@ FootDotStyle dotStyleOf(PressureLevel? level) => switch (level) {
 ///
 /// Dots tween fill and size with `enter` when their level changes; the
 /// tween retargets from wherever it is, so 10 Hz updates never restart it.
-/// "High" dots get the `pulse` ring, painted on its own layer so the pulse
-/// keeps its rhythm whatever the data does; under reduce motion the ring
-/// is still (§12.3). The whole map is one screen-reader image with
+/// The site of an active pressure alert ([ringChannel]) has a red ring and
+/// the `pulse`, painted on its own layer so the pulse keeps its rhythm
+/// whatever the data does; under reduce motion it is still (§12.3). The whole map is one screen-reader image with
 /// [semanticLabel].
 ///
 /// The alert detail (§7.3) draws a past moment: [ringChannel] rings the
@@ -50,15 +50,16 @@ class FootMap extends StatelessWidget {
 
   /// A level per FSR channel, or null when this foot has no data. A null
   /// entry is a zone whose level was not recorded.
-  final List<PressureLevel?>? levels;
+  final List<ShareLevel?>? levels;
   final String semanticLabel;
   final double width;
   final double height;
 
-  /// FSR channel to ring (alert detail), or null.
+  /// FSR channel to ring: the zone that triggered (alert detail) or the
+  /// one alerting now (Home, My feet); or null.
   final int? ringChannel;
 
-  /// Whether "high" dots get the pulse ring (Home, My feet).
+  /// Whether the ringed dot also pulses (Home, My feet).
   final bool pulse;
 
   /// My feet: a foot with no data ([levels] null) gets a dashed outline.
@@ -75,12 +76,9 @@ class FootMap extends StatelessWidget {
             ? FootDotColors.notRecorded
             : dotStyleOf(levels![c]),
     ];
-    final high = [
+    final pulsing = [
       for (var c = 0; c < zones.length; c++)
-        pulse &&
-            levels != null &&
-            c < levels!.length &&
-            levels![c] == PressureLevel.high,
+        pulse && levels != null && c == ringChannel,
     ];
     return Semantics(
       image: true,
@@ -102,9 +100,13 @@ class FootMap extends StatelessWidget {
                 duration: Motion.duration(context, Motion.enterDuration),
               ),
             ),
-            if (high.contains(true))
+            if (pulsing.contains(true))
               RepaintBoundary(
-                child: _PulseRings(side: side, high: high, styles: styles),
+                child: _PulseRings(
+                  side: side,
+                  pulsing: pulsing,
+                  styles: styles,
+                ),
               ),
           ],
         ),
@@ -311,18 +313,18 @@ class _FootPainter extends CustomPainter {
       !listEquals(old.styles, styles);
 }
 
-/// The ring on "high" dots: grows from radius + 1 to + 12 while fading
+/// The ring on an alerting dot: grows from radius + 1 to + 12 while fading
 /// 0.5 → 0 over 1.4 s of every 1.6 s (`pulse`, `enter` curve). Reduce
 /// motion: a still ring at radius + 5, opacity 0.6.
 class _PulseRings extends StatefulWidget {
   const _PulseRings({
     required this.side,
-    required this.high,
+    required this.pulsing,
     required this.styles,
   });
 
   final FootSide side;
-  final List<bool> high;
+  final List<bool> pulsing;
   final List<FootDotStyle> styles;
 
   @override
@@ -357,7 +359,7 @@ class _PulseRingsState extends State<_PulseRings>
     return CustomPaint(
       painter: _PulsePainter(
         side: widget.side,
-        high: widget.high,
+        pulsing: widget.pulsing,
         styles: widget.styles,
         progress: _controller,
         still: Motion.reduced(context),
@@ -369,14 +371,14 @@ class _PulseRingsState extends State<_PulseRings>
 class _PulsePainter extends CustomPainter {
   _PulsePainter({
     required this.side,
-    required this.high,
+    required this.pulsing,
     required this.styles,
     required this.progress,
     required this.still,
   }) : super(repaint: progress);
 
   final FootSide side;
-  final List<bool> high;
+  final List<bool> pulsing;
   final List<FootDotStyle> styles;
   final Animation<double> progress;
   final bool still;
@@ -406,11 +408,11 @@ class _PulsePainter extends CustomPainter {
       ..color = FootDotColors.pulseRing.withValues(alpha: opacity)
       ..style = PaintingStyle.stroke
       ..strokeWidth = FootDotColors.pulseRingWidth;
-    for (var c = 0; c < high.length; c++) {
-      if (!high[c]) continue;
+    for (var c = 0; c < pulsing.length; c++) {
+      if (!pulsing[c]) continue;
       canvas.drawCircle(
         footLayout.zones[c].position(side),
-        FootDotColors.high.radius + extra,
+        styles[c].radius + extra,
         paint,
       );
     }
@@ -419,10 +421,14 @@ class _PulsePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_PulsePainter old) =>
-      old.still != still || old.side != side || !listEquals(old.high, high);
+      old.still != still ||
+      old.side != side ||
+      !listEquals(old.pulsing, pulsing) ||
+      !listEquals(old.styles, styles);
 }
 
-/// Legend "น้อย" / "ปานกลาง" / "มาก" (DESIGN-SPEC §1: radii 5 / 7 / 9 with a
+/// "สัดส่วนน้ำหนักของเท้าแต่ละข้าง" over the legend "น้อย" / "ปานกลาง" /
+/// "มากกว่าจุดอื่น" (DESIGN-SPEC §1: radii 5 / 7 / 9 with a
 /// 1.5 px `inkMuted` outline). Hidden from screen readers: the maps carry
 /// their own labels.
 class PressureLegend extends StatelessWidget {
@@ -430,24 +436,32 @@ class PressureLegend extends StatelessWidget {
 
   final TextStyle textStyle;
 
+  static const legendTitle = 'สัดส่วนน้ำหนักของเท้าแต่ละข้าง';
+
   @override
   Widget build(BuildContext context) {
     return ExcludeSemantics(
-      child: Wrap(
-        alignment: WrapAlignment.center,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        spacing: Dimens.cardGap,
-        runSpacing: Dimens.tightGap,
+      child: Column(
         children: [
-          for (final level in PressureLevel.values)
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                _LegendDot(style: dotStyleOf(level)),
-                const SizedBox(width: Dimens.tightGap),
-                Text(level.th, style: textStyle),
-              ],
-            ),
+          Text(legendTitle, style: textStyle, textAlign: TextAlign.center),
+          const SizedBox(height: Dimens.tightGap),
+          Wrap(
+            alignment: WrapAlignment.center,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: Dimens.cardGap,
+            runSpacing: Dimens.tightGap,
+            children: [
+              for (final level in ShareLevel.values)
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _LegendDot(style: dotStyleOf(level)),
+                    const SizedBox(width: Dimens.tightGap),
+                    Text(level.th, style: textStyle),
+                  ],
+                ),
+            ],
+          ),
         ],
       ),
     );

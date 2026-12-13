@@ -3,7 +3,7 @@ import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart' hide expect;
 import 'package:smartinsole/device/mock_data_source.dart';
-import 'package:smartinsole/rules/pressure_level.dart';
+import 'package:smartinsole/ui/pressure_share.dart';
 import 'package:smartinsole/ui/screens/home/home_copy.dart';
 import 'package:smartinsole/ui/screens/home/home_model.dart';
 import 'package:smartinsole/ui/screens/home_screen.dart';
@@ -156,7 +156,10 @@ void main() {
         inCard('foot-right', findPlainText('ไม่ได้เชื่อมต่อ')),
         findsOneWidget,
       );
-      expect(findPlainSemantics('เท้าซ้าย แรงกดกระจายดี'), findsOneWidget);
+      expect(
+        findPlainSemantics('เท้าซ้าย ส้นเท้ารับน้ำหนักปานกลาง'),
+        findsOneWidget,
+      );
       expect(findPlainSemantics('เท้าขวา ยังไม่มีข้อมูล'), findsOneWidget);
       await unmount(tester);
     });
@@ -194,7 +197,7 @@ void main() {
 
   testWidgets('watch: the map matches board HomeDWatch', (tester) async {
     await pumpHome(tester, MockPreset.watch);
-    // The caption names the high zone, in the Be-careful text colour with
+    // The caption names the alerting zone, in the Be-careful text colour with
     // the warning icon.
     final caption = tester.widget<Text>(
       inCard('pressure-card', findPlainText('ปลายเท้าซ้ายรับน้ำหนักมาก')),
@@ -205,7 +208,7 @@ void main() {
       findsOneWidget,
     );
     expect(
-      findPlainSemantics('เท้าซ้าย ปลายเท้ารับน้ำหนักมาก'),
+      findPlainSemantics('เท้าซ้าย มีการเตือนที่โคนนิ้วหัวแม่เท้า'),
       findsOneWidget,
     );
     expect(
@@ -215,12 +218,13 @@ void main() {
     final view = ProviderScope.containerOf(
       tester.element(find.byType(HomeScreen)),
     ).read(homeViewProvider);
-    const low = PressureLevel.low;
-    const medium = PressureLevel.medium;
-    const high = PressureLevel.high;
-    // The 6 zones as on the board (contract v1.7).
-    expect(view.leftMap.levels, [medium, high, medium, low, low, medium]);
+    const low = ShareLevel.low;
+    const medium = ShareLevel.medium;
+    // Shares of each foot's load (S14), and the alert's zone.
+    expect(view.leftMap.levels, [low, medium, medium, low, low, low]);
     expect(view.rightMap.levels, [low, medium, low, low, low, medium]);
+    expect(view.leftMap.alertChannel, 1);
+    expect(view.rightMap.alertChannel, isNull);
     await unmount(tester);
   });
 
@@ -259,18 +263,22 @@ void main() {
     await unmount(tester);
   });
 
-  testWidgets('safeOrangeDot: Safe card, orange dot on the left map', (
-    tester,
-  ) async {
-    await pumpHome(tester, MockPreset.safeOrangeDot);
-    expect(statusBackground(tester), StatusColors.safe.background);
-    expect(
-      findPlainSemantics('เท้าซ้าย ปลายเท้ารับน้ำหนักปานกลาง'),
-      findsOneWidget,
-    );
-    expect(findPlainSemantics('เท้าขวา แรงกดกระจายดี'), findsOneWidget);
-    await unmount(tester);
-  });
+  testWidgets(
+    'safeOrangeDot: Safe card, the left forefoot named by its share',
+    (tester) async {
+      await pumpHome(tester, MockPreset.safeOrangeDot);
+      expect(statusBackground(tester), StatusColors.safe.background);
+      expect(
+        findPlainSemantics('เท้าซ้าย ปลายเท้ารับน้ำหนักปานกลาง'),
+        findsOneWidget,
+      );
+      expect(
+        findPlainSemantics('เท้าขวา ส้นเท้ารับน้ำหนักปานกลาง'),
+        findsOneWidget,
+      );
+      await unmount(tester);
+    },
+  );
 
   testWidgets('lowBattery: amber text and battery icon on that chip only', (
     tester,

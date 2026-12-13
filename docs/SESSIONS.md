@@ -532,3 +532,9 @@ boards unless noted; record each result in the SR report.
 - **Constraints:** recording unchanged; no file hashed by the frozen v2 config edited; no subject codes or study numbers in the repo.
 - **Decisions (user 2026-12-10):** re-export (option 2) for app deployment only, thesis results from the tag; trigger = any window with both feet touched (any sample above `contactKpa`); live dead-channel rule (option 1), reported with toe walking separately, not tuned.
 - **Done when:** app inputs equal training's and outputs within 1e-5 with the same class on every dev window whose masks agree (all-valid and masked separately); app baseline accepted 10/10 and equal to training; capture schema unchanged; `final_ml2.py check` passes at the tag; the Note 10 checklist (report 051 §7) passes. Report 051.
+
+### S14 — Pressure map by load share, display only (new, user 2026-12-14; freeze reopened)
+- **Requires:** S13 (PR #47's branch).
+- **Do:** map colours = each site's share of its foot's load (stops 20 % and 40 %); red only for a site with an active pressure alert; kPa table labelled approximate and not calibrated; banner, caption, list and map agree; saved-alert maps recoloured from the stored kPa; new "no result" wording; build **1.0.1+12**.
+- **Constraints:** no change to model inputs, baseline, live mask rule, capture/export, step detection or alert rules; no frozen file edited.
+- **Done when:** model input tensors and alerts are identical to 1.0.1+11's on the recorded sessions (`test/regression/display_only_test.dart`). Report 052. No install without the user's approval.

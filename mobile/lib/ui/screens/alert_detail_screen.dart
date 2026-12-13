@@ -90,7 +90,7 @@ class _AlertDetailScreenState extends ConsumerState<AlertDetailScreen> {
     final action = actionOf(a.kind);
     final note = gaitNoteOf(a, t);
     final temp = tempMapOf(a);
-    final pressure = pressureMapOf(a, t);
+    final pressure = pressureMapOf(a);
     return [
       DetailStatusCard(
         palette: look.palette,

@@ -14,7 +14,7 @@ import '../../../rules/alert_code.dart';
 import '../../../rules/alert_engine.dart';
 import '../../../rules/alert_providers.dart';
 import '../../../rules/patient_status.dart';
-import '../../../rules/pressure_level.dart';
+import '../../pressure_share.dart';
 import '../../../rules/weight_share.dart';
 
 /// One foot chip on Home.
@@ -53,31 +53,40 @@ class FootChipView {
 /// One foot map: a level per zone, or null for no data.
 @immutable
 class FootMapView {
-  const FootMapView({required this.side, this.levels, this.topChannel});
+  const FootMapView({
+    required this.side,
+    this.levels,
+    this.topChannel,
+    this.alertChannel,
+  });
 
   final FootSide side;
 
   /// Indexed by FSR channel; null unless the foot is usable.
-  final List<PressureLevel>? levels;
+  final List<ShareLevel>? levels;
 
   /// The most loaded channel among those at the highest level above low,
   /// for the caption and the screen-reader label; null when all are low.
   final int? topChannel;
 
+  /// The zone of the pressure alert that names the banner now, when it is
+  /// on this foot; null otherwise.
+  final int? alertChannel;
+
   bool get hasData => levels != null;
-  PressureLevel? get topLevel =>
-      topChannel == null ? null : levels![topChannel!];
+  ShareLevel? get topLevel => topChannel == null ? null : levels![topChannel!];
 
   @override
   bool operator ==(Object other) =>
       other is FootMapView &&
       other.side == side &&
       listEquals(other.levels, levels) &&
-      other.topChannel == topChannel;
+      other.topChannel == topChannel &&
+      other.alertChannel == alertChannel;
 
   @override
   int get hashCode =>
-      Object.hash(side, Object.hashAll(levels ?? []), topChannel);
+      Object.hash(side, Object.hashAll(levels ?? []), topChannel, alertChannel);
 }
 
 /// Everything Home shows, rounded to what is visible, so the screen only
@@ -275,7 +284,9 @@ HomeView homeViewOf(
         f.batteryPct! < thresholds.batteryLowPct,
   );
 
-  FootMapView map(FootView f) => footMapViewOf(f.side, peaksOf(f), thresholds);
+  final pressure = rules.top(bannerPressureCodes)?.cause;
+  FootMapView map(FootView f) =>
+      footMapViewOf(f.side, peaksOf(f), alert: pressure);
 
   final both = s.left.usable && s.right.usable;
 
@@ -322,25 +333,39 @@ HomeView homeViewOf(
   );
 }
 
-/// One foot map from its zone [peaks] (kPa; null = no data): the level
-/// per zone and the zone the caption names. Home and My feet share it.
+/// The level-3 pressure codes: the ones that turn the Pressure banner to
+/// Be careful and ring their zone on the maps (`PRESSURE_WATCH`, level 2,
+/// stays Safe).
+final bannerPressureCodes = {
+  for (final c in pressureCodes)
+    if (c.level >= carefulLevel) c,
+};
+
+/// One foot map from its zone [peaks] (kPa; null = no data): each zone's
+/// share of the foot's load as a level (S14), the zone the screen-reader
+/// label names, and the zone [alert] is about. Home and My feet share it.
 FootMapView footMapViewOf(
   FootSide side,
-  List<double>? peaks,
-  Thresholds thresholds,
-) {
+  List<double>? peaks, {
+  StatusCause? alert,
+}) {
   if (peaks == null) return FootMapView(side: side);
-  final levels = [for (final k in peaks) pressureLevel(k, thresholds)];
+  final levels = [for (final pct in loadShares(peaks)) shareLevel(pct)];
   int? top;
   for (var c = 0; c < levels.length; c++) {
-    if (levels[c] == PressureLevel.low) continue;
+    if (levels[c] == ShareLevel.low) continue;
     if (top == null ||
         levels[c].index > levels[top].index ||
         (levels[c] == levels[top] && peaks[c] > peaks[top])) {
       top = c;
     }
   }
-  return FootMapView(side: side, levels: levels, topChannel: top);
+  return FootMapView(
+    side: side,
+    levels: levels,
+    topChannel: top,
+    alertChannel: alert?.side == side ? alert?.channel : null,
+  );
 }
 
 /// Balance-number deadband, percentage points (see [homeViewOf]).

@@ -14,14 +14,8 @@ import '../../../rules/alert_engine.dart';
 import '../../../rules/alert_providers.dart';
 import '../../../rules/patient_status.dart';
 import '../../../storage/models.dart' show TempSiteEntry;
+import '../../pressure_share.dart';
 import '../home/home_model.dart';
-
-/// The level-3 pressure codes: the ones that turn the Pressure banner to
-/// Be careful (`PRESSURE_WATCH`, level 2, stays Safe with orange dots).
-final bannerPressureCodes = {
-  for (final c in pressureCodes)
-    if (c.level >= carefulLevel) c,
-};
 
 /// One foot on the Pressure tab. Values are rounded to what is shown
 /// (whole kPa, kPa·s and %), so a 10 Hz snapshot only rebuilds the tab
@@ -31,6 +25,7 @@ class PressureFootView {
   const PressureFootView({
     required this.map,
     this.kpa,
+    this.sharePct,
     this.walkingPeakKpa,
     this.ptiKpaS,
     this.concentrationPct,
@@ -41,6 +36,10 @@ class PressureFootView {
 
   /// Those peaks in whole kPa per zone; null unless the foot is usable.
   final List<int>? kpa;
+
+  /// Each zone's share of those peaks' sum, whole percent ([loadShares]);
+  /// null with [kpa].
+  final List<int>? sharePct;
 
   /// [PressureFigures], rounded; null for a foot that is not usable or
   /// has no such figure yet.
@@ -56,6 +55,7 @@ class PressureFootView {
       other is PressureFootView &&
       other.map == map &&
       listEquals(other.kpa, kpa) &&
+      listEquals(other.sharePct, sharePct) &&
       other.walkingPeakKpa == walkingPeakKpa &&
       other.ptiKpaS == ptiKpaS &&
       other.concentrationPct == concentrationPct;
@@ -64,6 +64,7 @@ class PressureFootView {
   int get hashCode => Object.hash(
     map,
     Object.hashAll(kpa ?? const []),
+    Object.hashAll(sharePct ?? const []),
     walkingPeakKpa,
     ptiKpaS,
     concentrationPct,
@@ -350,14 +351,16 @@ MyFeetView myFeetViewOf(
   required Map<FootSide, PressureFigures> figures,
   required Map<FootSide, List<double>?> channelPeaks,
 }) {
+  final cause = rules.top(bannerPressureCodes)?.cause;
   PressureFootView pressureFoot(FootView f) {
     final peaks = mapPeaksOf(f, channelPeaks[f.side]);
-    final map = footMapViewOf(f.side, peaks, thresholds);
+    final map = footMapViewOf(f.side, peaks, alert: cause);
     if (peaks == null) return PressureFootView(map: map);
     final fig = figures[f.side] ?? PressureFigures.none;
     return PressureFootView(
       map: map,
       kpa: [for (final k in peaks) k.round()],
+      sharePct: [for (final p in loadShares(peaks)) p.round()],
       walkingPeakKpa: fig.walkingPeakKpa?.round(),
       ptiKpaS: fig.ptiKpaS?.round(),
       concentrationPct: fig.concentrationPct?.round(),
@@ -403,7 +406,7 @@ MyFeetView myFeetViewOf(
     pressure: PressureTabView(
       left: pressureFoot(s.left),
       right: pressureFoot(s.right),
-      cause: rules.top(bannerPressureCodes)?.cause,
+      cause: cause,
     ),
     temp: TempTabView(
       left: tempFoot(s.left),

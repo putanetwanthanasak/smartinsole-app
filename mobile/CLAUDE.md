@@ -6,7 +6,15 @@ workflow) and `docs/design/DESIGN-SPEC.md`. Wire format and thresholds:
 `docs/DATA-CONTRACT.md` and `docs/BLE-INTERFACE.md` win over everything else.
 Start each session with `/session <ID> [notes]` (`.claude/skills/session/SKILL.md`).
 
-## Frozen at 1.0.1+11 (S13, 2026-12-10)
+## Frozen at 1.0.1+12 (S14, 2026-12-14)
+
+Release **1.0.1+12** (report 052 has its SHA-256) changes the display
+only: the pressure map is coloured by load share
+(`lib/ui/pressure_share.dart`), and the model inputs and alerts are those
+of +11 (`test/regression/display_only_test.dart`). The user reopened the
+freeze for S14 only. Any later change must also leave the files in
+`tools/model/train_ml2.py` `FROZEN_FILES` alone, `shared/thresholds.json`
+and so its copy in `assets/config/` among them. Before S14:
 
 Release **1.0.1+11** (S13, report 051 has its SHA-256) is for app
 deployment only; all study data (participants 1–20) was collected with
