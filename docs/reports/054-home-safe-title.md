@@ -23,4 +23,10 @@ standing, still shows "ยังไม่พบค่าที่เกินเ
 
 ## Build
 
-APK_LINES
+- `smartinsole-1.0.1+14-release.apk`, release build of commit 48ec003, in
+  `~/smartinsole-releases/` with `SHA256SUMS`.
+- SHA-256 `1a93d13974385302faf7737cd1500b6b84401e1836fc48475f161472a5c0a060`.
+- Model, normalization and thresholds files and the signing certificate
+  are the same as +12's.
+- Installed on the Note 10+ over +12 on 2026-12-14 (user approval), data
+  kept; the APK read back from the phone has the same SHA-256.
