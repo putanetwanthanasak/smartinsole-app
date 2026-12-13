@@ -22,4 +22,8 @@ installed**: that waits for the user.
 
 ## Build
 
-APK_LINES
+- `smartinsole-1.0.1+13-release.apk`, release build of commit aa11651, in
+  `~/smartinsole-releases/` with `SHA256SUMS`.
+- SHA-256 `2a5aa52d86b3d23b8a83ed1a61e1a49b369b8d4b6d64906614d6cc4983d89eee`.
+- Model, normalization and thresholds files and the signing certificate
+  are the same as +12's.
