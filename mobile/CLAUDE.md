@@ -6,7 +6,10 @@ workflow) and `docs/design/DESIGN-SPEC.md`. Wire format and thresholds:
 `docs/DATA-CONTRACT.md` and `docs/BLE-INTERFACE.md` win over everything else.
 Start each session with `/session <ID> [notes]` (`.claude/skills/session/SKILL.md`).
 
-## Frozen at 1.0.1+12 (S14, 2026-12-14)
+## Frozen at 1.0.1+13 (2026-12-14)
+
+Release **1.0.1+13** (report 053) changes one Home sentence only. The
+installed build stays +12 until the user approves +13. Before it, S14:
 
 Release **1.0.1+12** (report 052 has its SHA-256) changes the display
 only: the pressure map is coloured by load share

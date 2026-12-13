@@ -2,7 +2,8 @@
 
 Session S14, on PR #47's branch `work/s13-app-mask-baseline`. App
 **1.0.1+12**. The user reopened the app freeze for this session only.
-**Not installed on any phone**: that waits for the user.
+Installed on the Note 10+ over +11 on 2026-12-14 with the user's
+approval, data kept; the APK read back from the phone has the SHA-256 below.
 
 No study numbers or subject codes here, as in reports 049–051. They are
 in `~/smartinsole-data/s14-plan/`.
@@ -50,7 +51,7 @@ used in data collection.
   engine) and hashes every model input tensor and every stored alert.
   The reference was taken on +11's code **before** any change.
   - Synthetic session, in the normal suite: same hashes.
-  - All 18 recorded sessions, run locally with `--dart-define=REPLAY_RAW`
+  - All recorded sessions, run locally with `--dart-define=REPLAY_RAW`
     and `REPLAY_REF`: **byte-identical inputs and identical alerts**.
 - `flutter analyze` clean; full suite 1217 passed. Goldens changed only on
   Home, My feet, the Gait tab's idle state and pressure alert details; a

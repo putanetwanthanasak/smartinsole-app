@@ -37,7 +37,7 @@ StatusCopy statusCopy(PatientStatus status) {
     case PatientLevel.safe:
       return const StatusCopy(
         title: 'ตอนนี้เท้าปลอดภัย',
-        detail: 'น้ำหนักและความอุ่นของเท้าทั้งสองข้างอยู่ในเกณฑ์ปกติ',
+        detail: 'ยังไม่มีการแจ้งเตือน',
       );
     case PatientLevel.careful:
     case PatientLevel.rest:

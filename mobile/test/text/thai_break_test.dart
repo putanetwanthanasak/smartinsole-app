@@ -280,6 +280,8 @@ void main() {
       );
     }
 
+    // Home's Safe detail (1.0.1+13).
+    check('ยังไม่มีการแจ้งเตือน', AppText.body, 'Home Safe detail');
     // S14: the Gait tab's "no result" line.
     check(noResultLine, AppText.secondary, 'Gait no result');
     // S10b: the foot-check finding title (BACKLOG 85).
