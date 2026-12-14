@@ -16,4 +16,10 @@ User request 2026-12-14, after report 054's open point.
 
 ## Build
 
-APK_LINES
+- `smartinsole-1.0.1+15-release.apk`, release build of commit b35023a, in
+  `~/smartinsole-releases/` with `SHA256SUMS`.
+- SHA-256 `6b7d6d577b446cd604b86799685cb49ae655ec30da987931799ef0d101c1df1a`.
+- Model, normalization and thresholds files and the signing certificate
+  are the same as +14's.
+- Installed on the Note 10+ over +14 on 2026-12-14 (user approval), data
+  kept; the APK read back from the phone has the same SHA-256.
