@@ -272,7 +272,7 @@ The page scrolls; the bottom bar stays fixed. The status card, foot map and smal
 
 | Status | Title | Detail (example) | Advice |
 |---|---|---|---|
-| Safe | "ไม่มีการเตือนเรื่องเท้าตอนนี้" | "ยังไม่พบค่าที่เกินเกณฑ์ที่ตั้งไว้" (user wording, build 1.0.1+14) | — |
+| Safe | "ไม่มีการเตือนเรื่องเท้าตอนนี้" | None: title only (user, build 1.0.1+15) | — |
 | Be careful | "ควรระวัง" | "ปลายเท้าซ้ายรับน้ำหนักมากต่อเนื่องนานเกินไป" | "ลองขยับเท้า เปลี่ยนท่ายืน หรือนั่งพักสักครู่" |
 | Rest your feet | "ควรพักเท้าตอนนี้" | "เท้าขวาอุ่นกว่าเท้าซ้าย 2.6 องศา ติดต่อกันมาสักพัก" | "นั่งพักเท้า แล้วตรวจดูว่ามีรอยแดงหรือแผลไหม ถ้าพรุ่งนี้ยังเป็นอยู่ ควรไปพบแพทย์" |
 | No data | "ยังไม่ได้รับข้อมูล" | "ยังไม่ได้เชื่อมต่อแผ่นรองเท้า จึงยังบอกไม่ได้ว่าเท้าปลอดภัยหรือไม่" | (connect button) |
@@ -501,7 +501,7 @@ Back link (→ Home), title "ตั้งค่า", then groups. Each group: la
 | Group | Content |
 |---|---|
 | "ข้อมูลของคุณ" | Row `user`: "ชื่อที่ใช้ทักทาย" / value "สมชาย" → name editor (not designed). No name → Home shows "สวัสดี". |
-| "การแสดงผล" | `type` "ขนาดตัวอักษร"; 3 options in a radio group: "ปกติ" / "ใหญ่" / "ใหญ่มาก" (min height 52, radius 12; selected `primary` fill + white 700, others white + `outline` 1.5 + `ink` 600). Preview box (`bg`, radius 12, padding 16): "ตัวอย่าง" (16 `inkMuted`) + "ตอนนี้เท้าปลอดภัย" at 18 / 22 / 26 px (700, heading font). Note "ใช้ร่วมกับขนาดตัวอักษรที่ตั้งไว้ในโทรศัพท์". Default "ปกติ" (decision 11; the board shows "ใหญ่" selected only as an example). Scale factors: proposed, §14. |
+| "การแสดงผล" | `type` "ขนาดตัวอักษร"; 3 options in a radio group: "ปกติ" / "ใหญ่" / "ใหญ่มาก" (min height 52, radius 12; selected `primary` fill + white 700, others white + `outline` 1.5 + `ink` 600). Preview box (`bg`, radius 12, padding 16): "ตัวอย่าง" (16 `inkMuted`) + "ไม่มีการเตือนเรื่องเท้าตอนนี้" at 18 / 22 / 26 px (700, heading font). Note "ใช้ร่วมกับขนาดตัวอักษรที่ตั้งไว้ในโทรศัพท์". Default "ปกติ" (decision 11; the board shows "ใหญ่" selected only as an example). Scale factors: proposed, §14. |
 | "การแจ้งเตือน" | Switch `volume-2` "เสียงแจ้งเตือน" · switch `camera` "เตือนให้ดูเท้าทุกวัน" · row `clock` "เวลาเตือน" / "ทุกวัน 19:00" → time picker (not designed). |
 | "แผ่นรองเท้า" | Row `bluetooth` "เชื่อมต่อแผ่นรองเท้า" / "เชื่อมต่อแล้วทั้งสองข้าง" → Connection. |
 | "ข้อมูลในเครื่องนี้" | Text row `lock`: "ข้อมูลและรูปถ่ายเท้าเก็บไว้ในโทรศัพท์เครื่องนี้เท่านั้น ไม่ได้ส่งไปที่ไหน". Destructive row in Rest colours (`#FBE3DF` circle, `trash-2` `#B42318`, title and chevron `#7F1D12`): "ลบรูปถ่ายเท้าทั้งหมด" / "ตอนนี้มี 28 รูป" → confirmation sheet (proposed, §14). |

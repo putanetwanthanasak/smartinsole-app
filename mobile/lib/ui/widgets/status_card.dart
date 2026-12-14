@@ -23,7 +23,7 @@ IconData statusIconOf(PatientLevel level) => switch (level) {
 };
 
 /// Status card (DESIGN-SPEC §5, §6 item 3): status background, radius 20,
-/// padding 24; icon in a 56 white circle; title; detail; optional advice
+/// padding 24; icon in a 56 white circle; title; optional detail, advice
 /// box and action. A polite live region, so TalkBack reads a new status.
 ///
 /// Motion (§12.2): the background cross-fades (`enter`); title, detail and
@@ -35,14 +35,16 @@ class StatusCard extends StatelessWidget {
     super.key,
     required this.level,
     required this.title,
-    required this.detail,
+    this.detail,
     this.advice,
     this.action,
   });
 
   final PatientLevel level;
   final String title;
-  final String detail;
+
+  /// Null: the title alone.
+  final String? detail;
   final String? advice;
   final Widget? action;
 
@@ -115,11 +117,13 @@ class StatusCard extends StatelessWidget {
                       style: AppText.statusTitle.copyWith(color: palette.text),
                     ),
                   ),
-                  const SizedBox(height: Dimens.tightGap),
-                  Text(
-                    detail,
-                    style: AppText.body.copyWith(color: palette.text),
-                  ),
+                  if (detail case final detail?) ...[
+                    const SizedBox(height: Dimens.tightGap),
+                    Text(
+                      detail,
+                      style: AppText.body.copyWith(color: palette.text),
+                    ),
+                  ],
                 ],
               ),
             ),

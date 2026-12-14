@@ -6,11 +6,12 @@ workflow) and `docs/design/DESIGN-SPEC.md`. Wire format and thresholds:
 `docs/DATA-CONTRACT.md` and `docs/BLE-INTERFACE.md` win over everything else.
 Start each session with `/session <ID> [notes]` (`.claude/skills/session/SKILL.md`).
 
-## Frozen at 1.0.1+14 (2026-12-14)
+## Frozen at 1.0.1+15 for the demo (2026-12-14)
 
-Release **1.0.1+14** (report 054) changes only the title and line of
-Home's green card. 1.0.1+13 (report 053) was built and never installed.
-Before them, S14:
+**No further app changes without the user's explicit request.** Release
+**1.0.1+15** (report 055): Home's green card is its title alone.
+Superseded: +14 (report 054, installed), +13 (report 053, never
+installed). Before them, S14:
 
 Release **1.0.1+12** (report 052 has its SHA-256) changes the display
 only: the pressure map is coloured by load share

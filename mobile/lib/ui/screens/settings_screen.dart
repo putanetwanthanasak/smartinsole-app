@@ -307,7 +307,10 @@ class _TextSizeCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text('ตัวอย่าง', style: AppText.secondary),
-                  Text('ตอนนี้เท้าปลอดภัย', style: AppText.textSizePreview),
+                  Text(
+                    'ไม่มีการเตือนเรื่องเท้าตอนนี้',
+                    style: AppText.textSizePreview,
+                  ),
                 ],
               ),
             ),

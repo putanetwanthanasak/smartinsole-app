@@ -123,7 +123,7 @@ abstract final class AppText {
   );
 
   /// Card title (h2).
-  /// Settings › text size preview "ตอนนี้เท้าปลอดภัย" (§10.1): 18/700
+  /// Settings › text size preview "ไม่มีการเตือนเรื่องเท้าตอนนี้" (§10.1): 18/700
   /// heading, which the chosen factor scales to 22 / 26.
   static const textSizePreview = TextStyle(
     fontFamily: AppFonts.heading,

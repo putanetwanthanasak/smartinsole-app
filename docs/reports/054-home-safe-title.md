@@ -1,5 +1,7 @@
 # 054 — Home's green card title and line (1.0.1+14)
 
+**Superseded by 1.0.1+15 (report 055)**, which removes the line.
+
 Text only, user wording 2026-12-14. Replaces 1.0.1+13 (report 053), which
 was built and never installed.
 

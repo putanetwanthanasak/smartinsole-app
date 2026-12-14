@@ -48,18 +48,8 @@ void main() {
 
   group('copy per preset (DESIGN-SPEC §6)', () {
     for (final (preset, title, detail, advice) in [
-      (
-        MockPreset.safe,
-        'ไม่มีการเตือนเรื่องเท้าตอนนี้',
-        'ยังไม่พบค่าที่เกินเกณฑ์ที่ตั้งไว้',
-        null,
-      ),
-      (
-        MockPreset.safeOrangeDot,
-        'ไม่มีการเตือนเรื่องเท้าตอนนี้',
-        'ยังไม่พบค่าที่เกินเกณฑ์ที่ตั้งไว้',
-        null,
-      ),
+      (MockPreset.safe, 'ไม่มีการเตือนเรื่องเท้าตอนนี้', null, null),
+      (MockPreset.safeOrangeDot, 'ไม่มีการเตือนเรื่องเท้าตอนนี้', null, null),
       (
         MockPreset.watch,
         'ควรระวัง',
@@ -86,17 +76,17 @@ void main() {
         'ยังไม่ได้เชื่อมต่อแผ่นรองเท้าขวา จึงยังบอกไม่ได้ว่าเท้าขวาปลอดภัยหรือไม่',
         null,
       ),
-      (
-        MockPreset.lowBattery,
-        'ไม่มีการเตือนเรื่องเท้าตอนนี้',
-        'ยังไม่พบค่าที่เกินเกณฑ์ที่ตั้งไว้',
-        null,
-      ),
+      (MockPreset.lowBattery, 'ไม่มีการเตือนเรื่องเท้าตอนนี้', null, null),
     ]) {
       testWidgets(preset.name, (tester) async {
         await pumpHome(tester, preset);
         expect(inCard('status-card', findPlainText(title)), findsOneWidget);
-        expect(inCard('status-card', findPlainText(detail)), findsOneWidget);
+        if (detail == null) {
+          // Safe is the title alone (1.0.1+15).
+          expect(inCard('status-card', find.byType(Text)), findsOneWidget);
+        } else {
+          expect(inCard('status-card', findPlainText(detail)), findsOneWidget);
+        }
         if (advice == null) {
           expect(
             inCard('status-card', findPlainText('สิ่งที่ควรทำตอนนี้')),

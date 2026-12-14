@@ -280,11 +280,12 @@ void main() {
       );
     }
 
-    // Home's Safe detail (1.0.1+14).
+    // Settings' text-size preview (1.0.1+15).
     check(
-      'ยังไม่พบค่าที่เกินเกณฑ์ที่ตั้งไว้',
-      AppText.body,
-      'Home Safe detail',
+      'ไม่มีการเตือนเรื่องเท้าตอนนี้',
+      AppText.textSizePreview,
+      'Settings preview',
+      title: true,
     );
     // S14: the Gait tab's "no result" line.
     check(noResultLine, AppText.secondary, 'Gait no result');

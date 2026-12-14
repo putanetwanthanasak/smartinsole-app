@@ -13,10 +13,13 @@ export '../../../rules/alert_copy.dart' show formatDelta, nbsp, sideTh;
 // temperature difference appears only as "{x.x}°".
 
 class StatusCopy {
-  const StatusCopy({required this.title, required this.detail, this.advice});
+  const StatusCopy({required this.title, this.detail, this.advice});
 
   final String title;
-  final String detail;
+
+  /// Null: the title says it all (Safe; user, 1.0.1+15). A line about the
+  /// values would be untrue for level 2, which keeps the card green.
+  final String? detail;
 
   /// "สิ่งที่ควรทำตอนนี้" box; Be careful and Rest your feet only.
   final String? advice;
@@ -35,10 +38,7 @@ StatusCopy statusCopy(PatientStatus status) {
                   'จึงยังบอกไม่ได้ว่าเท้า${sideTh(missing)}ปลอดภัยหรือไม่',
       );
     case PatientLevel.safe:
-      return const StatusCopy(
-        title: 'ไม่มีการเตือนเรื่องเท้าตอนนี้',
-        detail: 'ยังไม่พบค่าที่เกินเกณฑ์ที่ตั้งไว้',
-      );
+      return const StatusCopy(title: 'ไม่มีการเตือนเรื่องเท้าตอนนี้');
     case PatientLevel.careful:
     case PatientLevel.rest:
       final title = status.level == PatientLevel.rest
